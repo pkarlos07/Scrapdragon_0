@@ -22,8 +22,6 @@ module fifo
     logic [DEPTH_LOG2-1:0] next_wr;
     logic [DEPTH_LOG2-1:0] next_re;
 
-    assign data_o <= queue[next_re];
-
     always_ff @(posedge clk) begin
         if (rst) begin
             next_wr <= '0;
