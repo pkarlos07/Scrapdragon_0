@@ -1,23 +1,33 @@
 module cache (
-    input   logic           clk,
-    input   logic           rst,
+    input   logic               clk,
+    input   logic               rst,
 
     // cpu side signals, ufp -> upward facing port
-    input   logic   [31:0]  ufp_addr,
-    input   logic   [3:0]   ufp_rmask,
-    input   logic   [3:0]   ufp_wmask,
-    output  logic   [31:0]  ufp_rdata,
-    input   logic   [31:0]  ufp_wdata,
-    output  logic           ufp_resp,
+    input   logic   [31:0]      ufp_addr,
+    input   logic   [3:0]       ufp_rmask,
+    input   logic   [3:0]       ufp_wmask,
+    output  logic   [31:0]      ufp_rdata,
+    input   logic   [31:0]      ufp_wdata,
+    output  logic               ufp_resp,
 
     // memory side signals, dfp -> downward facing port
-    output  logic   [31:0]  dfp_addr,
-    output  logic           dfp_read,
-    output  logic           dfp_write,
-    input   logic   [255:0] dfp_rdata,
-    output  logic   [255:0] dfp_wdata,
-    input   logic           dfp_resp
+    output  logic   [31:0]      dram_addr,
+    output  logic               dram_read,
+    output  logic               dram_write,
+    output  logic   [63:0]      dram_wdata,
+    input   logic               dram_ready,
+
+    input   logic   [31:0]      dram_raddr,
+    input   logic   [63:0]      dram_rdata,
+    input   logic               dram_rvalid
 );
+
+    logic   [31:0]  dfp_addr;
+    logic           dfp_read;
+    logic           dfp_write;
+    logic   [255:0] dfp_rdata;
+    logic   [255:0] dfp_wdata;
+    logic           dfp_resp;
 
     cache_state curr_state;
     cache_state next_state;  
@@ -257,3 +267,145 @@ module cache (
     end
 
 endmodule
+
+
+// controller to manage plru logic
+module plru_controller
+(
+    input   logic           clk,
+    input   logic           rst,
+    input   logic           update_plru,
+
+    input   logic   [3:0]   set,
+
+    input   logic   [1:0]   plru_input_way,
+    output  logic   [1:0]   plru_evict_way
+);
+
+    logic           plru_web;
+    logic   [2:0]   plru_din;
+    logic   [2:0]   plru_data;
+
+    assign plru_web = !update_plru;
+
+    sp_ff_array #(
+        .WIDTH      (3)
+    ) lru_array (
+        .clk0       (clk),
+        .rst0       (rst),
+        .csb0       ('0),
+        .web0       (plru_web),
+        .addr0      (set),
+        .din0       (plru_din),
+        .dout0      (plru_data)
+    );
+
+    // find block to evict
+    always_comb begin
+        // 01|23 (bit 0)
+        plru_evict_way[1] = !plru_data[0];
+        // 0|1 || 2|3
+        plru_evict_way[0] = (plru_data[0]) ? !plru_data[1] : !plru_data[2];
+
+        // update plru array
+        plru_din[0] = plru_input_way[1];
+        plru_din[1] = (plru_input_way[1]) ? plru_data[1] : plru_input_way[0];
+        plru_din[2] = (plru_input_way[1]) ? plru_input_way[0] : plru_data[2];
+    end
+
+endmodule : plru_controller
+
+
+
+module cacheline_adapter
+(
+    input   logic               clk,
+    input   logic               rst,
+    
+    // adapter signals
+    input   logic   [31:0]      dfp_addr,
+    input   logic               dfp_read,
+    input   logic               dfp_write,
+    output  logic   [255:0]     dfp_rdata,
+    input   logic   [255:0]     dfp_wdata,
+    output  logic               dfp_resp
+
+    // physical signals
+    output  logic   [31:0]      dram_addr,
+    output  logic               dram_read,
+    output  logic               dram_write,
+    output  logic   [63:0]      dram_wdata,
+    input   logic               dram_ready,
+
+    input   logic   [31:0]      dram_raddr,
+    input   logic   [63:0]      dram_rdata,
+    input   logic               dram_rvalid
+
+);
+
+    cacheline_adapter_state state;
+    cacheline_adapter_state next_state;
+
+    logic   [1:0]   counter;
+    assign counter = '0;
+
+    logic   [31:0]  next_addr;
+    logic   [255:0] read_register;
+
+    always_comb begin
+
+        dram_addr = dfp_addr;
+        dram_raddr = dfp_addr;
+
+        dram_read = dfp_read;
+        dram_write = dfp_write;
+
+        next_addr = dfp_addr + (32'd64 * counter);
+        
+
+
+
+        // unique case (state)
+        //     IDLE: begin
+        //         next_state = IDLE;
+        //         if (dfp_read)
+        //             next_state = READ;
+        //         if (dfp_write)
+        //             next_state = WRITE;
+        //     end
+        //     READ: begin
+
+        //     end
+        //     WRITE:
+        //     default: next_state = IDLE;
+        // endcase
+        
+    end
+
+
+    always_ff @(posedge clk) begin
+
+        if (dram_rvalid) begin
+            read_register[63*counter + 63: 63*counter]
+        end
+
+        // unique case (state)
+        //     IDLE : begin
+        //         counter     <= '0;
+        //     end
+        //     READ : begin
+                
+        //     end
+        //     WRITE : begin
+        //     end
+        // endcase
+
+        // if (counter == 2'b11) begin
+        //     next_state <= IDLE;
+        // end else begin
+        //     state <= next_state;
+        // end
+    end
+    
+
+endmodule : cacheline_adapter

@@ -188,3 +188,9 @@ typedef enum logic [1:0] {
     WRITEBACK   = 2'b10,
     ALLOCATE    = 2'b11
 } cache_state;
+
+typedef enum logic [1:0] {
+    IDLE        = 2'b00;
+    READ        = 2'b01;
+    WRITE       = 2'b10;
+} cacheline_adapter_state;

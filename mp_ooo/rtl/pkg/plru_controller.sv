@@ -1,3 +1,4 @@
+// controller to manage plru logic
 module plru_controller
 (
     input   logic           clk,
@@ -40,6 +41,5 @@ module plru_controller
         plru_din[1] = (plru_input_way[1]) ? plru_data[1] : plru_input_way[0];
         plru_din[2] = (plru_input_way[1]) ? plru_input_way[0] : plru_data[2];
     end
-
 
 endmodule : plru_controller
