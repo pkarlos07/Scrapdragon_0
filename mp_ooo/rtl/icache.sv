@@ -1,4 +1,4 @@
-module instruction_cache (
+module icache (
     input   logic               clk,
     input   logic               rst,
 
@@ -18,13 +18,13 @@ module instruction_cache (
     input   logic               dram_rvalid
 );
 
-    logic   [31:0]  dfp_addr;
-    logic           dfp_read;
-    logic   [255:0] dfp_rdata;
-    logic           dfp_resp;
+    // logic   [31:0]  dfp_addr;
+    // logic           dfp_read;
+    // logic   [255:0] dfp_rdata;
+    // logic           dfp_resp;
 
-    cache_state curr_state;
-    cache_state next_state;  
+    // cache_state curr_state;
+    // cache_state next_state;
 
     // input registers
     logic   [3:0]       rmask;
@@ -34,20 +34,17 @@ module instruction_cache (
     logic   [4:0]       off;
     logic   [3:0]       set;
     logic   [22:0]      tag;
-    assign off = addr[4:0];
-    assign set = addr[8:5];
-    assign tag = addr[31:9];
-
-    logic   [3:0]       set_reg;
-    assign set_reg = (curr_state == IDLE) ? ufp_addr[8:5] : set;
+    assign off = ufp_addr[4:0];
+    assign set = ufp_addr[8:5];
+    assign tag = ufp_addr[31:9];
 
     // per-way outputs
-    logic   [255:0]     data_out    [4];
+    logic   [63:0]      data_out    [4];
     logic   [22:0]      tag_out     [4];
     logic               valid_out   [4];
 
     // per-way inputs
-    logic   [255:0]     data_din;
+    logic   [63:0]      data_din;
     logic   [22:0]      tag_din;
     logic               valid_din;
 
@@ -64,17 +61,25 @@ module instruction_cache (
     logic   [1:0]       hit_way;
     logic   [1:0]       victim_way;
     logic   [1:0]       victim_way_reg; // store victim to be handled in next state
+
+    logic   [3:0]       set_reg;
+    assign set_reg = (hit) ? ufp_addr[8:5] : set;
+
+    logic   [22:0]      tag_reg;
+    assign  tag_reg = (hit) ? ufp_addr[31:9] : tag;
     
 
     // cache data
     // generate 4 ways (each with length of num sets)
     generate for (genvar i = 0; i < 4; i++) begin : arrays
         // cache data
-        mp_cache_data_array data_array (
+        mp_cache_data_array #(
+            .DATA_WIDTH(64)
+        ) data_array (
             .clk0       (clk),
             .csb0       (data_csb[i]),
             .web0       (data_web[i]),
-            .wmask0     (data_wmask[i]),
+            .wmask0     ('0),
             .addr0      (set_reg),
             .din0       (data_din),
             .dout0      (data_out[i])
@@ -115,8 +120,8 @@ module instruction_cache (
         ufp_rdata   = '0;
         ufp_resp    = '0;
 
-        dfp_addr    = 'x;
-        dfp_read    = '0;
+        dram_addr   = 'x;
+        dram_read   = '0;
         data_csb    = '0;
         tag_csb     = '0;
         valid_csb   = '0;
@@ -132,64 +137,36 @@ module instruction_cache (
         update_plru = '0;
         plru_input_way = hit_way;
 
+        ufp_rdata       = data_out[hit_way][off[4:2]*32 +: 32];
 
         if (|ufp_rmask) begin
-            if (hit)
+            // Stage 1: Hit or Request
+            if (hit) begin
                 // hit so combinationally assign output
-                ufp_rdata       = data_dout[hit_way];
+                ufp_resp        = '1;
                 update_plru     = '1;
-                plru_input_way  = hit_way;
-            else if (dram_ready) begin
-                // send memory request
-                ufp_rdata       = data_out[hit_way][off[4:2]*32 +: 32];;
+            // Stage 2: Receive data from dram, set into cache
+            end else if (dram_ready)begin
+                // clean miss, send memory request
                 dram_addr       = {ufp_addr[31:5], 5'b0};
                 dram_read       = '1;
             end
         end
-
-        if (dram_rvalid) begin
-            data_din = dram_rdata;
-            data_web[hit_way] = '0;
-            
-            tag_din = tag;
-            
-        end
-
         
+        if (dram_rvalid) begin
+            data_din            = dram_rdata;
+            data_web[hit_way]   = '0;
+            
+            tag_din             = tag_reg;
+            tag_web[hit_way]    = '0;
 
-        unique case (curr_state)
-            IDLE: begin
-                if (|ufp_rmask)
-                    next_state  = HIT;
-            end
-            HIT: begin
-                if (hit) begin
-                    ufp_rdata       = data_out[hit_way][off[4:2]*32 +: 32];
-                    ufp_resp        = '1;
-                    update_plru     = '1;
-                    plru_input_way  = hit_way;
-                    next_state      = IDLE;
-                end else begin
-                    next_state = ALLOCATE; // clean miss
-                end
-            end
-            ALLOCATE: begin
-                dfp_addr                    = {addr[31:5], 5'b0};
-                dfp_read                    = '1;
-                data_wmask[victim_way_reg]  = '1;
-                data_din                    = dfp_rdata;
-                tag_din                     = tag;
-                valid_din                   = '1;
-                if (dfp_resp) begin
-                    data_web[victim_way_reg]    = '0;
-                    tag_web[victim_way_reg]     = '0;
-                    valid_web[victim_way_reg]   = '0;
-                    next_state = IDLE;
-                end
-            end
-            default: next_state = IDLE;
-        endcase
+            valid_din           = '1;
+            valid_web[hit_way]  = '0;
+
+            dram_read           = '0;
+        end
     end
+
 
     // hit detection and eviction decision
     // check all four sets, store hit set
@@ -197,7 +174,6 @@ module instruction_cache (
     always_comb begin
         hit         = '0;
         hit_way     = '0;
-
         for (integer unsigned i = 0; i < 4; i++) begin
             if (valid_out[i] && (tag_out[i] == tag)) begin
                 hit_way = 2'(i);
@@ -206,22 +182,12 @@ module instruction_cache (
         end
     end
 
-    // handle a cache interaction (ufp)
     always_ff @(posedge clk) begin
-        if (rst) begin
-            rmask   <= '0;
-            addr    <= '0;
-        end
-        else if (ufp_rmask && !stall) begin // STALL SIGNAL HERE WHAT
-            rmask   <= ufp_rmask;
-            addr    <= ufp_addr;
-        end
-
         // save plru output
         if (rst)
             victim_way_reg  <= '0;
-        else if (curr_state == HIT && !(hit))
+        else if (!(hit))
             victim_way_reg  <= victim_way;
     end
 
-endmodule : instruction_cache
+endmodule : icache
