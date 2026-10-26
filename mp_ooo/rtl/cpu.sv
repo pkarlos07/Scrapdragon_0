@@ -14,5 +14,14 @@ module cpu
     input   logic               dram_rvalid
 
 );   
+
+    assign dram_write = '0;
+    assign dram_wdata = 'x;
+
+    fetch fetch(
+        .*
+    );
+
+
     
 endmodule : cpu

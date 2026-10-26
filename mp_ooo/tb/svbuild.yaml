@@ -5,7 +5,7 @@ top_tb:
     - common/
 
 cache_tb:
-  tb_top: top_tb/cache_tb.sv
+  tb_top: cache_tb/cache_tb.sv
   source_dirs:
-    - top_tb/
+    - cache_tb/
     - common/
