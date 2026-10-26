@@ -1,4 +1,7 @@
-module icache (
+module icache #(
+    parameter NUM_WAYS      = 4,
+    parameter WAY_BITS      = $clog2(NUM_WAYS)
+) (
     input   logic               clk,
     input   logic               rst,
 
@@ -17,15 +20,6 @@ module icache (
     input   logic   [63:0]      dram_rdata,
     input   logic               dram_rvalid
 );
-
-    // logic   [31:0]  dfp_addr;
-    // logic           dfp_read;
-    // logic   [255:0] dfp_rdata;
-    // logic           dfp_resp;
-
-    // cache_state curr_state;
-    // cache_state next_state;
-
     // input registers
     logic   [3:0]       rmask;
     logic   [31:0]      addr;
@@ -34,52 +28,55 @@ module icache (
     logic   [4:0]       off;
     logic   [3:0]       set;
     logic   [22:0]      tag;
-    assign off = ufp_addr[4:0];
-    assign set = ufp_addr[8:5];
-    assign tag = ufp_addr[31:9];
+    assign off = addr[4:0];
+    assign set = addr[8:5];
+    assign tag = addr[31:9];
+
+    logic               pending_request;
+    logic               accept_request;
+    logic               reread;
 
     // per-way outputs
-    logic   [63:0]      data_out    [4];
-    logic   [22:0]      tag_out     [4];
-    logic               valid_out   [4];
+    logic   [255:0]     data_out    [NUM_WAYS];
+    logic   [22:0]      tag_out     [NUM_WAYS];
+    logic               valid_out   [NUM_WAYS];
 
     // per-way inputs
-    logic   [63:0]      data_din;
+    logic   [255:0]     data_din;
     logic   [22:0]      tag_din;
     logic               valid_din;
 
     // selection signals
-    logic   [3:0]       data_csb, tag_csb, valid_csb;
-    logic   [3:0]       data_web, tag_web, valid_web;
+    logic   [(NUM_WAYS-1):0]    data_csb, tag_csb, valid_csb;
+    logic   [(NUM_WAYS-1):0]    data_web, tag_web, valid_web;
 
     // plru inputs
-    logic   [1:0]       plru_input_way;
-    logic               update_plru;
+    logic   [(WAY_BITS-1):0]    plru_input_way;
+    logic                       update_plru;
 
     // hit/eviction ways
-    logic               hit;
-    logic   [1:0]       hit_way;
-    logic   [1:0]       victim_way;
-    logic   [1:0]       victim_way_reg; // store victim to be handled in next state
+    logic                       hit;
+    logic   [(WAY_BITS-1):0]    hit_way;
+    logic   [(WAY_BITS-1):0]    victim_way;
+    logic   [(WAY_BITS-1):0]    victim_way_reg;
 
-    logic   [3:0]       set_reg;
-    assign set_reg = (hit) ? ufp_addr[8:5] : set;
+    logic   [255:0]     data_buf;
+    logic   [1:0]       beat;
 
-    logic   [22:0]      tag_reg;
-    assign  tag_reg = (hit) ? ufp_addr[31:9] : tag;
-    
+    assign accept_request = !rst && !pending_request && !reread && (!(|rmask) || hit);
+
+    logic   [3:0]      set_reg;
+    assign set_reg = (accept_request) ? ufp_addr[8:5] : set;
 
     // cache data
-    // generate 4 ways (each with length of num sets)
-    generate for (genvar i = 0; i < 4; i++) begin : arrays
+    // generate NUM_WAYS ways (each with length of num sets)
+    generate for (genvar i = 0; i < NUM_WAYS; i++) begin : arrays
         // cache data
-        mp_cache_data_array #(
-            .DATA_WIDTH(64)
-        ) data_array (
+        mp_cache_data_array data_array (
             .clk0       (clk),
             .csb0       (data_csb[i]),
             .web0       (data_web[i]),
-            .wmask0     ('0),
+            .wmask0     ('1),
             .addr0      (set_reg),
             .din0       (data_din),
             .dout0      (data_out[i])
@@ -109,12 +106,11 @@ module icache (
         .clk            (clk),
         .rst            (rst),
         .update_plru    (update_plru),
-        .set            (set_reg),
+        .set            (set),
         .plru_input_way (plru_input_way),
         .plru_evict_way (victim_way)
     );
 
-    // finite state machine
     always_comb begin
         // defaults
         ufp_rdata   = '0;
@@ -130,40 +126,36 @@ module icache (
         tag_web     = '1;
         valid_web   = '1;
 
-        data_din  = '0;
-        tag_din   = '0;
-        valid_din = '0;
+        data_din    = '0;
+        tag_din     = '0;
+        valid_din   = '0;
 
         update_plru = '0;
         plru_input_way = hit_way;
 
-        ufp_rdata       = data_out[hit_way][off[4:2]*32 +: 32];
-
-        if (|ufp_rmask) begin
-            // Stage 1: Hit or Request
-            if (hit) begin
+        if (!rst && !pending_request && !reread && |rmask) begin
+            if (hit) begin // Stage 1: Hit or Request
                 // hit so combinationally assign output
                 ufp_resp        = '1;
                 update_plru     = '1;
-            // Stage 2: Receive data from dram, set into cache
-            end else if (dram_ready)begin
+            end else if (dram_ready) begin // Stage 2: Receive data from dram, set into cache
                 // clean miss, send memory request
-                dram_addr       = {ufp_addr[31:5], 5'b0};
+                dram_addr       = {addr[31:5], 5'b0};
                 dram_read       = '1;
             end
         end
+
+        ufp_rdata   = data_out[hit_way][addr[4:2]*32 +: 32];
         
-        if (dram_rvalid) begin
-            data_din            = dram_rdata;
-            data_web[hit_way]   = '0;
+        if (!rst && beat == 2'd3 && pending_request && dram_rvalid && dram_raddr == {addr[31:5], 5'b0}) begin
+            data_din                    = {dram_rdata, data_buf[191:0]};
+            data_web[victim_way_reg]    = '0;
             
-            tag_din             = tag_reg;
-            tag_web[hit_way]    = '0;
+            tag_din                     = addr[31:9];
+            tag_web[victim_way_reg]     = '0;
 
-            valid_din           = '1;
-            valid_web[hit_way]  = '0;
-
-            dram_read           = '0;
+            valid_din                   = '1;
+            valid_web[victim_way_reg]   = '0;
         end
     end
 
@@ -174,20 +166,48 @@ module icache (
     always_comb begin
         hit         = '0;
         hit_way     = '0;
-        for (integer unsigned i = 0; i < 4; i++) begin
+        for (integer unsigned i = 0; i < NUM_WAYS; i++) begin
             if (valid_out[i] && (tag_out[i] == tag)) begin
-                hit_way = 2'(i);
+                hit_way = WAY_BITS'(i);
                 hit     = '1;
             end
         end
     end
 
+
     always_ff @(posedge clk) begin
-        // save plru output
-        if (rst)
-            victim_way_reg  <= '0;
-        else if (!(hit))
-            victim_way_reg  <= victim_way;
+        if (rst) begin
+            pending_request         <= '0;
+            addr                    <= '0;
+            rmask                   <= '0;
+            beat                    <= '0;
+            data_buf                <= '0;
+            victim_way_reg          <= '0;
+            reread                  <= '0;
+        end else begin
+            if (reread)
+                reread              <= '0;
+
+            if (accept_request) begin  // hit
+                addr                <= ufp_addr;
+                rmask               <= ufp_rmask;
+            end
+            
+            if (dram_read && dram_ready) begin
+                pending_request     <= '1;
+                victim_way_reg      <= victim_way;
+                beat                <= '0;
+                data_buf            <= '0;
+            end else if (pending_request && dram_rvalid && dram_raddr == {addr[31:5], 5'b0}) begin // increment clean miss
+                data_buf[beat*64 +: 64] <= dram_rdata;
+                if (beat == 2'd3) begin
+                    pending_request <= '0;
+                    beat            <= '0;
+                    reread          <= '1;
+                end else
+                    beat            <= beat + 2'd1;
+            end
+        end
     end
 
 endmodule : icache

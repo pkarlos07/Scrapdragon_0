@@ -15,12 +15,15 @@
     // mon_itf #(.CHANNELS(`RVFI_CHANNELS)) mon_itf(.clk(clk), .rst(rst));
     // monitor #(.CHANNELS(`RVFI_CHANNELS)) monitor(.mon_itf(mon_itf));
 
-    logic [31:0]  ufp_addr;
-    logic [3:0]   ufp_rmask;
-    logic [3:0]   ufp_wmask;
-    logic [31:0]  ufp_rdata;
-    logic [31:0]  ufp_wdata;
-    logic         ufp_resp;
+    logic   [31:0]  ufp_addr;
+    logic   [3:0]   ufp_rmask;
+    logic   [3:0]   ufp_wmask;
+    logic   [31:0]  ufp_rdata;
+    logic   [31:0]  ufp_wdata;
+    logic           ufp_resp;
+
+    assign dram.write = '0;
+    assign dram.wdata = '0;
 
     //---------------------------------------------------------------------------------
     // TODO: Instantiate the DUT 
@@ -65,12 +68,17 @@
         ufp_addr    <= addr;
         ufp_rmask   <= mask;
         ufp_wmask   <= '0;
+        $display("Read Requested - addr: 0x%08h, rmask: 0x%08h", addr, mask);
 
-        while (!ufp_resp) @(posedge clk);
-        data = ufp_rdata;
-
-        ufp_rmask   <= '0;
-        // @(posedge clk);
+        while (1) begin
+            @(posedge clk);
+            @(negedge clk);
+            if (ufp_resp) begin
+                ufp_rmask = '0;
+                data = ufp_rdata;
+                return;
+            end
+        end
     endtask : read
 
     // simple cache write
@@ -79,10 +87,12 @@
         input   logic   [3:0]   mask,
         input   logic   [31:0]  data
     );
+        @(negedge clk);
         ufp_addr    <= addr;
         ufp_wdata   <= data;
         ufp_wmask   <= mask;
         ufp_rmask   <= '0;
+        $display("Write Requested - addr: 0x%08h, wmask: 0x%08h, wdata: 0x%08h", addr, mask, data);
 
         while (!ufp_resp) @(posedge clk);
 
@@ -93,17 +103,36 @@
     // simple dram write
     task dram_write(
         input   logic   [31:0]  addr,
-        input   logic   [63:0]  data
+        input   logic   [255:0]  data
     );
-        dram.addr   <= addr;
-        dram.wdata  <= data;
-        dram.read   <= '0;
-        dram.write  <= '1;
+        @(negedge clk);
+        while (!dram.ready) @(negedge clk);
 
-        while (!dram.ready) @(posedge clk);
+        force dram.addr     = addr;
+        force dram.read     = '0;
+        force dram.write    = '1;
 
-        dram.write   <= '0;
+        force dram.wdata = data[63:0];
+        @(negedge clk);
+
+        force dram.wdata = data[127:64];
+        @(negedge clk);
+
+        force dram.wdata = data[191:128];
+        @(negedge clk);
+
+        force dram.wdata = data[255:192];
+        @(negedge clk);
+
+        release dram.addr;
+        release dram.read;
+        release dram.write;
+        release dram.wdata;
+
+        while (!dram.ready) @(negedge clk);
+        
         @(posedge clk);
+
     endtask : dram_write
 
     // check data function
@@ -117,6 +146,7 @@
                    addr, expected, actual);
             $fatal;
         end
+        $display("Passed check at addr=0x%08h", addr);
     endfunction : check_data
 
     //---------------------------------------------------------------------------------
@@ -129,7 +159,7 @@
         logic   [31:0]  addr;
         logic           writing;
 
-        $display("Initializing... ");
+        $display("\nInitializing cahce_tb memory model... ");
         rst         = '1;
         ufp_addr    = '0;
         ufp_rmask   = '0;
@@ -139,11 +169,11 @@
         repeat (2) @(posedge clk);
         rst         = '0;
         repeat (2) @(posedge clk);
-        $display("Complete\n");
+        $display("Initialization complete\n");
 
 
 
-        // $display("Running Random Tests...");
+        // $display("Running random tests...");
 
         // for (integer i = 0; i < 1000; i++) begin
         //     // restrict to same set, 5 different tags, no offset
@@ -159,16 +189,18 @@
         //         read(addr, 4'b1111, rdata);
         // end
 
+        // $display("Random tests complete\n");
+
 
 
         // // timing tests
-        $display("Running Timing Tests...");
+        $display("Running timing tests...");
         
-        // dram_write(32'h00000040, 32'h1234ABCD); // cold write
-        // dram_write(32'h00000040, 4'b1111, 32'h0F0F0F0F); // write hit
+        dram_write(32'h00000060, 256'h1234ABCD);
         read(32'h00000060, 4'b1111, rdata); // cold read
-        read(32'h00000060, 4'b1111, rdata); // read hit
-        @(posedge clk)
+        read(32'h00000040, 4'b1111, rdata); // cold read
+        read(32'h00000060, 4'b1111, rdata); // hit read
+        read(32'h00000040, 4'b1111, rdata); // hit read
 
         // // setup dirty
         // write(32'h00000080, 4'b1111, 32'hD0D0D0D0); // Way 0 dirty
@@ -177,11 +209,11 @@
         // write(32'h00000680, 4'b1111, 32'hD3D3D3D3); // Way 3 dirty
         // read(32'h00000880, 4'b1111, rdata);
 
-        $display("Timing Tests Complete\n");
+        $display("Timing tests complete\n");
 
 
 
-        // $display("Running Simple Tests...");
+        // $display("Running simple tests...");
 
         // simple write/read
         // dram_write('0, 32'h01020304);
@@ -213,11 +245,13 @@
         // read(32'h00000800, 4'b1111, rdata);
         // check_data(rdata, 32'hDDDD0004, 32'h00000800);
 
-        // $display("Simple Tests Complete\n");
+        // $display("Simple tests complete\n");
 
         
 
-        $display("All Testcases Passed\n");
+        $display("All Testcases Passed!\n");
+
+        repeat (10) @(posedge clk);
         $finish;
     end
 

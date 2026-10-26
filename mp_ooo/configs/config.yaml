@@ -54,3 +54,25 @@ top_tb:
     compile_ultra: true
     ungroup: true
     gate_clock: true
+
+cache_tb:
+  supported_targets: [compile, sim, audit, verdi, spike, covrep, syn, dv, lint, sram, power]
+  sim: 
+    <<: *common_simulation
+    tb_name: cache_tb
+    clock_period: 10000
+    builder: cpu
+    commit_log_frequency: 200
+    rvfi_enabled: true
+    rvfi_channels: 1
+    binary_compilation_enabled: true
+    sram_compilation_enabled: true
+
+    dw_ips: []
+  syn:
+    <<: *common_synthesis
+    design_top: cpu
+
+    compile_ultra: true
+    ungroup: true
+    gate_clock: true
