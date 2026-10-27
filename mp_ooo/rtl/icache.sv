@@ -34,7 +34,6 @@ module icache #(
 
     logic               pending_request;
     logic               accept_request;
-    logic               reread;
 
     // per-way outputs
     logic   [255:0]     data_out    [NUM_WAYS];
@@ -63,7 +62,7 @@ module icache #(
     logic   [255:0]     data_buf;
     logic   [1:0]       beat;
 
-    assign accept_request = !rst && !pending_request && !reread && (!(|rmask) || hit);
+    assign accept_request = !rst && !pending_request && (!(|rmask) || hit);
 
     logic   [3:0]      set_reg;
     assign set_reg = (accept_request) ? ufp_addr[8:5] : set;
@@ -133,7 +132,7 @@ module icache #(
         update_plru = '0;
         plru_input_way = hit_way;
 
-        if (!rst && !pending_request && !reread && |rmask) begin
+        if (!rst && !pending_request && |rmask) begin
             if (hit) begin // Stage 1: Hit or Request
                 // hit so combinationally assign output
                 ufp_resp        = '1;
@@ -156,6 +155,12 @@ module icache #(
 
             valid_din                   = '1;
             valid_web[victim_way_reg]   = '0;
+
+            ufp_resp                    = '1;
+            ufp_rdata                   = data_din[addr[4:2]*32 +: 32];
+
+            update_plru                 = '1;
+            plru_input_way              = victim_way_reg;
         end
     end
 
@@ -183,11 +188,7 @@ module icache #(
             beat                    <= '0;
             data_buf                <= '0;
             victim_way_reg          <= '0;
-            reread                  <= '0;
         end else begin
-            if (reread)
-                reread              <= '0;
-
             if (accept_request) begin  // hit
                 addr                <= ufp_addr;
                 rmask               <= ufp_rmask;
@@ -203,7 +204,7 @@ module icache #(
                 if (beat == 2'd3) begin
                     pending_request <= '0;
                     beat            <= '0;
-                    reread          <= '1;
+                    rmask           <= '0;
                 end else
                     beat            <= beat + 2'd1;
             end

@@ -45,7 +45,10 @@ module fetch
     logic fetch;
     logic discard;
 
-    assign fetch = (ufp_resp);
+    assign fetch        = ufp_resp;
+    assign fifo_data_i  = ufp_rdata;
+    assign fifo_push    = !rst && ufp_resp && !discard && !fifo_full;
+    assign fifo_pop     = '0;
 
     // static
     always_comb begin
@@ -82,17 +85,12 @@ module fetch
             pc      <= pc_next;
     end
 
-    // add to instruction queue
-    always_ff @(posedge clk) begin
-        if (rst) begin
-            fifo_push       <= '0;
-            fifo_pop        <= '0;
-        end else begin
-            if (ufp_resp && !discard && !fifo_full) begin
-                fifo_data_i <= ufp_rdata;
-                fifo_push   <= '1;
-            end
-        end      
-    end
+    // // add to instruction queue
+    // always_ff @(posedge clk) begin
+    //     if (rst) begin
+    //         fifo_push       <= '0;
+    //         fifo_pop        <= '0;
+    //     end
+    // end
 
 endmodule : fetch
