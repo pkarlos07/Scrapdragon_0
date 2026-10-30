@@ -36,8 +36,8 @@ module fifo
             if (push && pop) begin // if we are reading and writing (always valid)
                 queue[next_wr]  <= data_i;
                 data_o          <= queue[next_re];
-                next_wr         <= next_wr + '1;
-                next_re         <= next_re + '1;
+                next_wr         <= (next_wr == DEPTH) ? '0 : next_wr + '1;
+                next_re         <= (next_re == DEPTH) ? '0 : next_re + '1;
             end else if (pop && !empty) begin // if this is a valid read
                 data_o          <= queue[next_re];
                 if ((next_re + '1) == next_wr) begin
@@ -45,15 +45,18 @@ module fifo
                     empty       <= 1'b1;
                 end
                 full            <= '0; // never full after a read
-                next_re         <= next_re + '1;
+                next_re         <= (next_re == DEPTH) ? '0 : next_re + '1;
             end else if (push && !full) begin // if this is a valid write
                 queue[next_wr]  <= data_i;
+                if (empty) {
+                    data_o <= data_i; // update data_o ASAP
+                }
                 if ((next_wr + '1) == next_re) begin 
                     // if we are about to get pointer collision, mark for no writes until a read
                     full        <= 1'b1;
                 end
                 empty           <= '0; // never empty after a write
-                next_wr         <= next_wr + '1;
+                next_wr         <= (next_wr == DEPTH) ? '0 : next_wr + '1;
             end
         end
     end
