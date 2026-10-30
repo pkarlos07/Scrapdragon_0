@@ -1,15 +1,11 @@
-module fetch
+module s_fetch
 (
     input   logic               clk,
     input   logic               rst,
 
-    output  logic   [31:0]      dram_addr,
-    output  logic               dram_read,
-    input   logic               dram_ready,
-
-    input   logic   [31:0]      dram_raddr,
-    input   logic   [63:0]      dram_rdata,
-    input   logic               dram_rvalid
+    output  logic   [31:0]      ififo_data_i,
+    output  logic               ififo_push,
+    input   logic               ififo_full
 ); 
 
     logic   [31:0]      ufp_rdata;
@@ -22,33 +18,17 @@ module fetch
         .*
     );
 
-    logic   [31:0]  fifo_data_i;
-    logic   [31:0]  fifo_data_o;
-    logic           fifo_push;
-    logic           fifo_pop;
-    logic           fifo_full;
-    logic           fifo_empty;
-
-    fifo ififo (
-        .*,
-        .data_i(fifo_data_i),
-        .data_o(fifo_data_o),
-        .push(fifo_push),
-        .pop(fifo_pop),
-        .full(fifo_full),
-        .empty(fifo_empty)
-    );
-
     logic   [31:0]  pc;
     logic   [31:0]  pc_next;
 
-    logic fetch;
-    logic discard;
-
+    logic           fetch;
+    logic           discard;
+    ififo_packet    instr_packet;
     assign fetch        = ufp_resp;
-    assign fifo_data_i  = ufp_rdata;
+    assign instr_packet = {1'b1, ufp_rdata, pc};
+    assign fifo_data_i  = instr_packet;
     assign fifo_push    = !rst && ufp_resp && !discard && !fifo_full;
-    assign fifo_pop     = '0;
+
 
     // static
     always_comb begin
@@ -85,12 +65,4 @@ module fetch
             pc      <= pc_next;
     end
 
-    // // add to instruction queue
-    // always_ff @(posedge clk) begin
-    //     if (rst) begin
-    //         fifo_push       <= '0;
-    //         fifo_pop        <= '0;
-    //     end
-    // end
-
-endmodule : fetch
+endmodule : s_fetch

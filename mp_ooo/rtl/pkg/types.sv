@@ -177,20 +177,58 @@ package rv32im_types;
         logic   [3:0]       mem_rmask;
         logic   [3:0]       mem_wmask;
 
+        // ROB Signals
+        logic               rs1_rdy;
+        logic               rs2_rdy;
+        logic   []          rd_paddr;
+        logic   []          rob_addr;
+        inst_type           inst_type;
+
     } stage_reg_t;
 
+    typedef struct packed {
+        logic               renamed;
+        logic               valid;
+        logic   [31:0]      value;
+        logic   []          phys_reg;
+    } raaft_entry; // fun name for rat + arf
+
+    typedef struct packed {
+        logic               valid;
+        logic   [31:0]      value;
+    } prf_entry;
+
+    typedef struct packed {
+        logic               valid;
+        rob_status          status;
+        inst_type           type;           
+        logic   [4:0]       rd_arch_reg;
+        logic   []          rd_phys_reg;
+        logic               br_pred;
+        logic               br_result;
+    } rob_entry;
+
+    typedef enum logic [1:0] {
+        DONE    =   2'b00,
+        WAIT    =   2'b01
+        // what else?
+    } rob_status;
+
+    typedef enum logic [2:0] {
+        INT     =   3'b000,
+        BR      =   3'b001,
+        MUL     =   3'b010,
+        DIV     =   3'b011,
+        FP      =   3'b100,
+        LD      =   3'b101,
+        ST      =   3'b110,
+        JMP     =   3'b111
+    } inst_type;
+
+    typedef struct packed {
+        logic           valid;
+        logic   [31:0]  inst;  
+        logic   [31:0]  pc; 
+    } ififo_packet;
+
 endpackage
-
-// used in cache so separate
-// typedef enum logic [1:0] {
-//     IDLE        = 2'b00,
-//     HIT         = 2'b01,
-//     WRITEBACK   = 2'b10,
-//     ALLOCATE    = 2'b11
-// } cache_state;
-
-// typedef enum logic [1:0] {
-//     IDLE        = 2'b00;
-//     READ        = 2'b01;
-//     WRITE       = 2'b10;
-// } cacheline_adapter_state;

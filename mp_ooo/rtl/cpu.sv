@@ -1,4 +1,5 @@
 module cpu
+import rv32im_types::*;
 (
     input   logic               clk,
     input   logic               rst,
@@ -15,12 +16,53 @@ module cpu
 
 );   
 
+    logic   [31:0]  ififo_data_i;
+    logic   [31:0]  ififo_data_o;
+    logic           ififo_push;
+    logic           ififo_pop;
+    logic           ififo_full;
+    logic           ififo_empty;
+
     assign dram_write = '0;
     assign dram_wdata = 'x;
 
-    fetch fetch(
+    fifo  #(
+        .WIDTH(65)
+    ) ififo (
+        .*,
+        .data_i(ififo_data_i),
+        .data_o(ififo_data_o),
+        .push(ififo_push),
+        .pop(ififo_pop),
+        .full(ififo_full),
+        .empty(ififo_empty)
+    );
+
+
+    
+    s_fetch s_fetch(
         .*
     );
+
+    s_decode s_decode(
+        .*
+    );
+
+    s_dispatch s_dispatch(
+        .*
+    );
+
+    // s_execute s_execute(
+    //     .*
+    // );
+
+    // s_memory s_memory(
+    //     .*
+    // );
+
+    // s_writeback s_writeback(
+    //     .*
+    // );
 
 
     
