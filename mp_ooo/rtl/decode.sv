@@ -1,4 +1,5 @@
 module s_decode
+import rv32im_types::*;
 (
     input   logic               clk,
     input   logic               rst,
@@ -9,7 +10,7 @@ module s_decode
 
     output  stage_reg_t         id_dp_stage_reg
 );
-    logic               mem_wait, load_stall, flush;
+    logic mem_wait, load_stall, flush;
     assign mem_wait = '0;
     assign load_stall = '0;
     assign flush = '0;
@@ -17,11 +18,8 @@ module s_decode
     ififo_packet        inst_packet;
     logic   [31:0]      inst;
     logic   [31:0]      pc;
-    logic               inst_valid;
-    assign inst_packet  = ififo_packet'(ififo_data_o);
-    assign inst         = inst_packet.inst;
-    assign pc           = inst_packet.pc;
-    assign inst_valid   = inst_packet.valid;
+    assign inst         = ififo_data_o[63:32];
+    assign pc           = ififo_data_o[31:0];
 
     assign ififo_pop = (ififo_empty) ? '0 : '1;
 
@@ -49,7 +47,7 @@ module s_decode
     alu_m2_sel_t    alu_m2_sel;
     wb_mux_sel_t    wb_mux_sel;
 
-    inst_type       inst_type;
+    inst_type       m_inst_type;
 
     logic   [4:0]   rd_s, rs1_s, rs2_s;
 
@@ -66,7 +64,7 @@ module s_decode
         next_alu_op = alu_op_add;
         next_cmp_op = branch_f3_blt;
         rd_s        = inst[11:7];
-        inst_type   = INT;
+        m_inst_type   = INT;
 
         // instruction type (immediate), mux/register selection
         unique case (opcode)
@@ -75,7 +73,7 @@ module s_decode
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
                 rs1_s       = '0;
-                inst_type   = INT;
+                m_inst_type   = INT;
                 
             end
             op_b_auipc: begin
@@ -84,39 +82,39 @@ module s_decode
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
                 rs1_s       = '0;
-                inst_type   = INT;
+                m_inst_type   = INT;
             end
             op_b_load: begin
                 imm         = i_imm;
                 alu_m2_sel  = imm_out;
                 wb_mux_sel  = mem_out;
                 regf_we     = 1'b1;
-                inst_type   = LD;
+                m_inst_type   = LD;
             end
             op_b_store: begin
                 imm         = s_imm;
                 alu_m2_sel  = imm_out;
                 rs2_s       = inst[24:20];
                 rd_s        = '0;
-                inst_type   = ST;
+                m_inst_type   = ST;
             end
             op_b_reg: begin
                 imm         = '0;
                 regf_we     = 1'b1;
                 rs2_s       = inst[24:20];
-                inst_type   = INT;
+                m_inst_type   = INT;
             end
             op_b_imm: begin
                 imm         = i_imm;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
-                inst_type   = INT;
+                m_inst_type   = INT;
             end
             op_b_jalr: begin
                 imm         = i_imm;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
-                inst_type   = JMP;
+                m_inst_type   = JMP;
             end
             op_b_jal: begin
                 imm         = j_imm;
@@ -124,7 +122,7 @@ module s_decode
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
                 rs1_s       = '0;
-                inst_type   = JMP;
+                m_inst_type   = JMP;
             end
             op_b_br: begin
                 imm         = b_imm;
@@ -133,7 +131,7 @@ module s_decode
                 rs2_s       = inst[24:20];
                 next_cmp_op = branch_f3_t'(funct3);
                 rd_s        = '0;
-                inst_type   = BR;
+                m_inst_type   = BR;
             end
             default: begin
                 imm         = '0;
@@ -169,13 +167,13 @@ module s_decode
                 if (id_dp_stage_reg.rs2_addr == mm_wb_rd_s)
                     id_dp_stage_reg.rs2_v   <= mm_wb_rd_v;
             end
-        end else if (load_stall || !inst_valid) begin
+        end else if (load_stall) begin
             // nop (bubble)
             id_dp_stage_reg.valid       <= '0;
         end else begin
             id_dp_stage_reg.inst        <= inst;
             id_dp_stage_reg.pc          <= pc;
-            id_dp_stage_reg.valid       <= inst_valid;
+            id_dp_stage_reg.valid       <= '1;
             id_dp_stage_reg.rs1_addr    <= rs1_s;
             id_dp_stage_reg.rs2_addr    <= rs2_s;
             id_dp_stage_reg.rd_addr     <= rd_s;
@@ -188,7 +186,7 @@ module s_decode
             id_dp_stage_reg.regf_we     <= regf_we;
             id_dp_stage_reg.opcode      <= opcode;
             id_dp_stage_reg.funct3      <= funct3;
-            id_dp_stage_reg.inst_type   <= inst_type;
+            id_dp_stage_reg.inst_type   <= m_inst_type;
         end
     end
 

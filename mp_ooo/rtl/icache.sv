@@ -1,4 +1,6 @@
-module icache #(
+module icache 
+import rv32im_types::*;
+#(
     parameter NUM_WAYS      = 4,
     parameter WAY_BITS      = $clog2(NUM_WAYS)
 ) (

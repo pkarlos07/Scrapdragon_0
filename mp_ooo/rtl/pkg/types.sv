@@ -1,6 +1,9 @@
 // Tip: consider copying  mp_verif/rtl/cpu/types.sv over here
 package rv32im_types;
 
+    parameter PRF_SIZE = 64;
+    parameter PRF_BITS = $clog2(PRF_SIZE);
+
     typedef enum logic {
         rs1_out = 1'b0,
         pc_out  = 1'b1
@@ -178,19 +181,18 @@ package rv32im_types;
         logic   [3:0]       mem_wmask;
 
         // ROB Signals
-        logic               rs1_rdy;
-        logic               rs2_rdy;
-        logic   []          rd_paddr;
-        logic   []          rob_addr;
-        inst_type           inst_type;
+        logic                       rs1_rdy;
+        logic                       rs2_rdy;
+        logic   [(PRF_BITS-1):0]    rd_paddr;
+        logic   [(PRF_BITS-1):0]    rob_addr;
+        inst_type                   i_type;
 
     } stage_reg_t;
 
     typedef struct packed {
-        logic               renamed;
-        logic               valid;
-        logic   [31:0]      value;
-        logic   []          phys_reg;
+        logic                       valid;
+        logic   [(PRF_BITS-1):0]    aaddr;
+        logic   [(PRF_BITS-1):0]    paddr;
     } raaft_entry; // fun name for rat + arf
 
     typedef struct packed {
@@ -199,13 +201,13 @@ package rv32im_types;
     } prf_entry;
 
     typedef struct packed {
-        logic               valid;
-        rob_status          status;
-        inst_type           type;           
-        logic   [4:0]       rd_arch_reg;
-        logic   []          rd_phys_reg;
-        logic               br_pred;
-        logic               br_result;
+        logic                       valid;
+        rob_status                  status;
+        inst_type                   type;           
+        logic   [4:0]               rd_arch_reg;
+        logic   [(PRF_BITS-1):0]    rd_phys_reg;
+        logic                       br_pred;
+        logic                       br_result;
     } rob_entry;
 
     typedef enum logic [1:0] {
@@ -224,11 +226,5 @@ package rv32im_types;
         ST      =   3'b110,
         JMP     =   3'b111
     } inst_type;
-
-    typedef struct packed {
-        logic           valid;
-        logic   [31:0]  inst;  
-        logic   [31:0]  pc; 
-    } ififo_packet;
 
 endpackage

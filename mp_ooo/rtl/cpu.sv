@@ -23,11 +23,24 @@ import rv32im_types::*;
     logic           ififo_full;
     logic           ififo_empty;
 
+    logic                       prf_we;
+    logic                       prf_alloc;
+    logic                       prf_dealloc;
+    logic   [31:0]              prf_rd_v;
+    logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s, prf_rd_s;
+    logic   [(PRF_BITS-1):0]    prf_paddr;
+    logic   [31:0]              prf_rs1_v, prf_rs2_v;
+
+    logic                   
+
+
+
     assign dram_write = '0;
     assign dram_wdata = 'x;
 
     fifo  #(
-        .WIDTH(65)
+        .WIDTH(64),
+        .DEPTH(8)
     ) ififo (
         .*,
         .data_i(ififo_data_i),
@@ -36,6 +49,16 @@ import rv32im_types::*;
         .pop(ififo_pop),
         .full(ififo_full),
         .empty(ififo_empty)
+    );
+
+    prf #(
+        .SIZE(PRF_BITS)
+    ) prf(
+        .*
+    );
+
+    raaft raaft(
+        .*
     );
 
 

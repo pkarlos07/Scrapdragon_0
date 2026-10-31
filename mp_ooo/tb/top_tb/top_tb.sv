@@ -17,24 +17,24 @@
         .dram_rvalid(dram.rvalid)
     );
 
-    memory_model memory_model(
-        .clk(clk),
-        .dram_clk(dram_clk),
-        .rst(rst),
+    // memory_model memory_model(
+    //     .clk(clk),
+    //     .dram_clk(dram_clk),
+    //     .rst(rst),
 
-        .dram_if(dram.dram)
-    );
+    //     .dram_if(dram.dram)
+    // );
 
-    // always @(posedge clk) begin
-    //     if (mon_itf.halt) begin
-    //         $finish;
-    //     end
-    //     if (mon_itf.error != 0 || dram.error != 0) begin
-    //         $fatal;
-    //     end
-    // end
+    always @(posedge clk) begin
+        if (mon_itf.halt) begin
+            $finish;
+        end
+        if (mon_itf.error != 0 || dram.error != 0) begin
+            $fatal;
+        end
+    end
 
-    // `include `RVFI_REFERENCE_FILE
+    `include `RVFI_REFERENCE_FILE
 
     initial begin
         rst         = '1;
@@ -50,6 +50,7 @@
                     dut.fetch.ififo.next_wr,
                     dut.fetch.ififo.next_re,
                     dut.fetch.pc);
+            $display("FIFO DATA: %p", dut.fetch.ififo.queue);
             @(posedge clk);
         end
         $finish;

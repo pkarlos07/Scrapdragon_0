@@ -1,4 +1,6 @@
 module s_dispatch
+import rv32im_types::*;
+
 (
     input                   clk,
     input                   reset,

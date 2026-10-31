@@ -1,4 +1,5 @@
 module s_fetch
+import rv32im_types::*;
 (
     input   logic               clk,
     input   logic               rst,
@@ -23,9 +24,9 @@ module s_fetch
 
     logic           fetch;
     logic           discard;
-    ififo_packet    instr_packet;
+    logic   [63:0]  inst_packet;
     assign fetch        = ufp_resp;
-    assign instr_packet = {1'b1, ufp_rdata, pc};
+    assign inst_packet  = {ufp_rdata, pc};
     assign fifo_data_i  = instr_packet;
     assign fifo_push    = !rst && ufp_resp && !discard && !fifo_full;
 
