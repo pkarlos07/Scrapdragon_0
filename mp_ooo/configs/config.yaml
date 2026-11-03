@@ -76,3 +76,25 @@ cache_tb:
     compile_ultra: true
     ungroup: true
     gate_clock: true
+
+fifo_tb:
+  supported_targets: [compile, sim, audit, verdi, spike, covrep, syn, dv, lint, sram, power]
+  sim: 
+    <<: *common_simulation
+    tb_name: fifo_tb
+    clock_period: 10000
+    builder: cpu
+    commit_log_frequency: 200
+    rvfi_enabled: true
+    rvfi_channels: 1
+    binary_compilation_enabled: false
+    sram_compilation_enabled: false
+
+    dw_ips: []
+  syn:
+    <<: *common_synthesis
+    design_top: fifo
+
+    compile_ultra: true
+    ungroup: true
+    gate_clock: true

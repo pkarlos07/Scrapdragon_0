@@ -5,3 +5,7 @@ top_tb:
 cache_tb:
   compile_first:
     - pkg/types.sv
+
+fifo_tb:
+  compile_first:
+    - pkg/types.sv

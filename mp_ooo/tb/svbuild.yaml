@@ -9,3 +9,9 @@ cache_tb:
   source_dirs:
     - cache_tb/
     - common/
+
+fifo_tb:
+  tb_top: fifo_tb/fifo_tb.sv
+  source_dirs:
+    - fifo_tb/
+    - common/
