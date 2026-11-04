@@ -72,9 +72,21 @@ package rv32im_types;
             branch_f3_bgeu = 3'b111
         } branch_f3_t;
 
+        typedef enum logic [2:0] {
+            muldiv_f3_mul       = 3'b000,
+            muldiv_f3_mulh      = 3'b001,
+            muldiv_f3_mulhsu    = 3'b010,
+            muldiv_f3_mulhu     = 3'b011,
+            muldiv_f3_div       = 3'b100,
+            muldiv_f3_divu      = 3'b101,
+            muldiv_f3_rem       = 3'b110,
+            muldiv_f3_remu      = 3'b111
+        } muldiv_f3_t;
+
         typedef enum logic [6:0] {
-            base           = 7'b0000000,
-            variant        = 7'b0100000
+            base            = 7'b0000000,
+            variant         = 7'b0100000,
+            muldiv          = 7'b0000001
         } funct7_t;
 
         typedef enum logic [2:0] {

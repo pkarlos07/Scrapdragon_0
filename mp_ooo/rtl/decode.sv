@@ -73,8 +73,7 @@ import rv32im_types::*;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
                 rs1_s       = '0;
-                m_inst_type   = INT;
-                
+                m_inst_type = INT;
             end
             op_b_auipc: begin
                 imm         = u_imm;
@@ -102,7 +101,12 @@ import rv32im_types::*;
                 imm         = '0;
                 regf_we     = 1'b1;
                 rs2_s       = inst[24:20];
-                m_inst_type   = INT;
+                if (funct7 == base)
+                    m_inst_type = INT;
+                else if (funct7 == muldiv && funct3[2] == '0)
+                    m_inst_type = MUL;
+                else if (funct7 == muldiv && funct3[2] == '1)
+                    m_inst_type = DIV;
             end
             op_b_imm: begin
                 imm         = i_imm;
@@ -133,8 +137,6 @@ import rv32im_types::*;
                 rd_s        = '0;
                 m_inst_type   = INT;
             end
-            // NEED MORE DECODE LOGIC FOR MUL/DIV
-            op_b
             default: begin
                 imm         = '0;
             end
