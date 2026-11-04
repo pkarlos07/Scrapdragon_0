@@ -30,7 +30,8 @@ import rv32im_types::*;
     logic                       prf_dealloc;
     logic   [31:0]              prf_rd_v;
     logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s, prf_rd_s;
-    logic   [(PRF_BITS-1):0]    prf_paddr;
+    logic   [(PRF_BITS-1):0]    prf_old_paddr;
+    logic   [(PRF_BITS-1):0]    prf_new_paddr;
     logic   [31:0]              prf_rs1_v, prf_rs2_v;
 
     // raaft ports
@@ -62,12 +63,31 @@ import rv32im_types::*;
 
     prf #(
         .SIZE(PRF_BITS)
-    ) prf(
-        .*
+    ) prf (
+        .*,
+        .alloc(prf_alloc),
+        .dealloc(prf_dealloc),
+        .rd_v(prf_rd_v),
+        .rs1_s(prf_rs1_s),
+        .rs2_s(prf_rs2_s),
+        .old_paddr(prf_old_paddr),
+        .new_paddr(prf_new_paddr),
+        .rs1_v(prf_rs1_v),
+        .rs2_v(prf_rs2_v)
     );
 
     raaft raaft(
-        .*
+        .*,
+        .dp_rd_addr(raaft_dp_rd_addr),
+        .new_paddr(raaft_new_paddr),
+        .rs1_addr(raaft_rs1_addr),
+        .rs2_addr(raaft_rs2_addr),
+        .rs1_paddr(raaft_rs1_paddr),
+        .rs2_paddr(raaft_rs2_paddr),
+        .rs1_valid(raaft_rs1_valid),
+        .rs2_valid(raaft_rs2_valid),
+        .cm_rd_addr(raaft_cm_rd_addr),
+        .new_aaddr(raaft_new_aaddr)
     );
 
 
