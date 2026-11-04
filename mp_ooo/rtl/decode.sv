@@ -186,7 +186,7 @@ import rv32im_types::*;
             id_dp_stage_reg.regf_we     <= regf_we;
             id_dp_stage_reg.opcode      <= opcode;
             id_dp_stage_reg.funct3      <= funct3;
-            id_dp_stage_reg.inst_type   <= m_inst_type;
+            id_dp_stage_reg.i_type      <= m_inst_type;
         end
     end
 

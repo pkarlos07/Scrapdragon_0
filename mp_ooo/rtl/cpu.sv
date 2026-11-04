@@ -16,13 +16,15 @@ import rv32im_types::*;
 
 );   
 
-    logic   [31:0]  ififo_data_i;
-    logic   [31:0]  ififo_data_o;
-    logic           ififo_push;
-    logic           ififo_pop;
-    logic           ififo_full;
-    logic           ififo_empty;
+    // ififo ports
+    logic   [31:0]              ififo_data_i;
+    logic   [31:0]              ififo_data_o;
+    logic                       ififo_push;
+    logic                       ififo_pop;
+    logic                       ififo_full;
+    logic                       ififo_empty;
 
+    // prf ports
     logic                       prf_we;
     logic                       prf_alloc;
     logic                       prf_dealloc;
@@ -31,9 +33,16 @@ import rv32im_types::*;
     logic   [(PRF_BITS-1):0]    prf_paddr;
     logic   [31:0]              prf_rs1_v, prf_rs2_v;
 
-    logic                   
-
-
+    // raaft ports
+    logic                       raaft_dp_we;
+    logic                       raaft_cm_we;  
+    logic   [4:0]               raaft_dp_rd_addr;
+    logic   [(PRF_BITS-1):0]    raaft_new_paddr;
+    logic   [4:0]               raaft_rs1_addr, raaft_rs2_addr;
+    logic   [(PRF_BITS-1):0]    raaft_rs1_paddr, raaft_rs2_paddr;
+    logic                       raaft_rs1_valid, raaft_rs2_valid;
+    logic   [4:0]               raaft_cm_rd_addr;
+    logic   [(PRF_BITS-1):0]    raaft_new_aaddr;
 
     assign dram_write = '0;
     assign dram_wdata = 'x;
