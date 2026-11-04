@@ -89,14 +89,14 @@ import rv32im_types::*;
                 alu_m2_sel  = imm_out;
                 wb_mux_sel  = mem_out;
                 regf_we     = 1'b1;
-                m_inst_type   = LD;
+                m_inst_type   = MEM;
             end
             op_b_store: begin
                 imm         = s_imm;
                 alu_m2_sel  = imm_out;
                 rs2_s       = inst[24:20];
                 rd_s        = '0;
-                m_inst_type   = ST;
+                m_inst_type   = MEM;
             end
             op_b_reg: begin
                 imm         = '0;
@@ -114,7 +114,7 @@ import rv32im_types::*;
                 imm         = i_imm;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
-                m_inst_type   = JMP;
+                m_inst_type   = INT;
             end
             op_b_jal: begin
                 imm         = j_imm;
@@ -122,7 +122,7 @@ import rv32im_types::*;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
                 rs1_s       = '0;
-                m_inst_type   = JMP;
+                m_inst_type   = INT;
             end
             op_b_br: begin
                 imm         = b_imm;
@@ -131,8 +131,10 @@ import rv32im_types::*;
                 rs2_s       = inst[24:20];
                 next_cmp_op = branch_f3_t'(funct3);
                 rd_s        = '0;
-                m_inst_type   = BR;
+                m_inst_type   = INT;
             end
+            // NEED MORE DECODE LOGIC FOR MUL/DIV
+            op_b
             default: begin
                 imm         = '0;
             end

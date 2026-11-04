@@ -152,12 +152,7 @@ package rv32im_types;
         logic   [4:0]       rd_addr;
 
         // From Decode
-        logic   [31:0]      rs1_v;
-        logic               rs1_valid;
-        logic   [31:0]      rs2_v;
-        logic               rs2_valid;
         logic   [31:0]      imm;
-        logic               regf_we;
 
         alu_m1_sel_t        alu_m1_sel;
         alu_m2_sel_t        alu_m2_sel;
@@ -182,8 +177,12 @@ package rv32im_types;
         logic   [3:0]       mem_rmask;
         logic   [3:0]       mem_wmask;
 
-        // ROB Signals
+        // From Dispatch
+        logic   [31:0]              rs1_v;
+        logic                       rs1_valid;
         logic                       rs1_rdy;
+        logic   [31:0]              rs2_v;
+        logic                       rs2_valid;
         logic                       rs2_rdy;
         logic   [(PRF_BITS-1):0]    rd_paddr;
         logic   [(PRF_BITS-1):0]    rob_addr;
@@ -204,29 +203,19 @@ package rv32im_types;
 
     typedef struct packed {
         logic                       valid;
-        rob_status                  status;
-        inst_type                   type;           
-        logic   [4:0]               rd_arch_reg;
-        logic   [(PRF_BITS-1):0]    rd_phys_reg;
+        logic                       done;
+        inst_type                   i_type;           
+        logic   [4:0]               rd_aaddr;
+        logic   [(PRF_BITS-1):0]    rd_paddr;
         logic                       br_pred;
         logic                       br_result;
     } rob_entry;
 
     typedef enum logic [1:0] {
-        DONE    =   2'b00,
-        WAIT    =   2'b01
-        // what else?
-    } rob_status;
-
-    typedef enum logic [2:0] {
-        INT     =   3'b000,
-        BR      =   3'b001,
-        MUL     =   3'b010,
-        DIV     =   3'b011,
-        FP      =   3'b100,
-        LD      =   3'b101,
-        ST      =   3'b110,
-        JMP     =   3'b111
+        INT     =   3'b00,
+        MEM     =   3'b01,
+        MUL     =   3'b10,
+        DIV     =   3'b11
     } inst_type;
 
 endpackage

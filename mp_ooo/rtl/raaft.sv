@@ -59,6 +59,4 @@ import rv32im_types::*;
         end
     end
 
-
-
 endmodule : raaft

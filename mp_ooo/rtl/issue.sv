@@ -1,4 +1,4 @@
-module s_fetch
+module s_issue
 import rv32im_types::*;
 #(
     parameter DEPTH = 8,
@@ -56,4 +56,4 @@ import rv32im_types::*;
         end
     end
 
-endmodule : s_fetch
+endmodule : s_issue
