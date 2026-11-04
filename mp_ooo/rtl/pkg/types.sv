@@ -153,7 +153,9 @@ package rv32im_types;
 
         // From Decode
         logic   [31:0]      rs1_v;
+        logic               rs1_valid;
         logic   [31:0]      rs2_v;
+        logic               rs2_valid;
         logic   [31:0]      imm;
         logic               regf_we;
 

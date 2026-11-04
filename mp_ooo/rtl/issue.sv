@@ -1,33 +1,59 @@
 module s_fetch
 import rv32im_types::*;
 #(
-    parameter RS_DEPTH = 8,
-    parameter RS_DEPTH_LOG2 = $clog2(DEPTH)
+    parameter DEPTH = 8,
+    parameter BROADCAST_WIDTH = 4,
+    parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
 )
 (
     input                   clk,
     input                   reset,
-    input   stage_reg_t     dp_is_stage_reg,
 
-    input   logic [31:0]    forwarding_broadcast_data [4],
-    input   logic [5:0]     forwarding_broadcast_addr [4],
+    input   logic [31:0]    forwarding_broadcast_data [BROADCAST_WIDTH],
+    input   logic [5:0]     forwarding_broadcast_addr [BROADCAST_WIDTH],
 
-    output  stage_reg_t     is_fu_stage_reg_int,
-    output  stage_reg_t     is_fu_stage_reg_mem,
-    output  stage_reg_t     is_fu_stage_reg_mdiv
+    // we need to take inputs from decode and send some messages back
+    input   stage_reg_t     dp_is_instr [FUNCTIONAL_UNITS],
+    input                   dp_is_valid [FUNCTIONAL_UNITS],
+    output                  is_dp_full  [FUNCTIONAL_UNITS],
+
+
+    // fu_stage goes to the functional unit, 
+    output  stage_reg_t     fu_stage    [FUNCTIONAL_UNITS],
+    input   logic           fu_ready    [FUNCTIONAL_UNITS]
 );
 
-    stage_reg_t rstation_int [RS_DEPTH];
-    stage_reg_t rstation_mem [RS_DEPTH];
-    stage_reg_t rstation_fdiv [RS_DEPTH];
+    logic           push    [FUNCTIONAL_UNITS];
+    logic           pop     [FUNCTIONAL_UNITS];
+    logic           full    [FUNCTIONAL_UNITS];
+    logic           empty   [FUNCTIONAL_UNITS];
+
+    stage_reg_t     in_rstation     [FUNCTIONAL_UNITS];
+    stage_reg_t     out_rstation    [FUNCTIONAL_UNITS];
+
+    generate for (genvar i = 0; i < NUM_WAYS; i++) begin : arrays
+        reservation_station rstation (
+            .clk        (clk),
+            .rst        (rst),
+            .data_i     (in_rstation[i]),
+            .data_o     (out_rstation[i]),
+            .push       (push[i]),
+            .pop        (pop[i]),
+            .full       (full[i]),
+            .empty      (empty[i]),
+            .forwarding_broadcast_data  (forwarding_broadcast_data),
+            .forwarding_broadcast_addr  (forwarding_broadcast_addr)
+        )
+    end endgenerate
     
-
     always_comb begin
-
-    end
-
-    always_ff @(posedge clk) begin
-
+        for (integer i=0; i<FUNCTIONAL_UNITS; i++) begin
+            fu_stage[i] = out_rstation[i];
+            pop[i] = fu_ready[i];
+            is_dp_full[i] = full[i];
+            push[i] = dp_is_valid[i];
+            in_rstation[i] = dp_is_instr[i];
+        end
     end
 
 endmodule : s_fetch
