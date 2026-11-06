@@ -21,12 +21,13 @@ package rv32im_types;
         rst_in  = 2'b11
     } pc_mux_sel_t;
 
-    typedef enum logic {
+    // we don't need this type since mem and int have their own writebacks
+    /*typedef enum logic {
         mem_out = 1'b0,
         alu_out = 1'b1
-    } wb_mux_sel_t;
+    } wb_mux_sel_t;*/ 
 
-    typedef enum logic [6:0] {
+        typedef enum logic [6:0] {
             op_b_lui       = 7'b0110111, // load upper immediate (U type)
             op_b_auipc     = 7'b0010111, // add upper immediate PC (U type)
             op_b_jal       = 7'b1101111, // jump and link (J type)
@@ -169,7 +170,7 @@ package rv32im_types;
         alu_m1_sel_t        alu_m1_sel;
         alu_m2_sel_t        alu_m2_sel;
         pc_mux_sel_t        pc_mux_sel;
-        wb_mux_sel_t        wb_mux_sel;
+        //wb_mux_sel_t        wb_mux_sel;
 
         alu_ops             alu_op;
         branch_f3_t         cmp_op;

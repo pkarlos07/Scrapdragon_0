@@ -85,6 +85,7 @@ import rv32im_types::*;
         end
     end
 
+    // optimization to forward first ready instruction
     always_comb begin
         for (integer j=(DEPTH-1); j>=0; j++) begin
             // since unallocated entries are set to all 0s, we can assert the valid bit without comparing pointers

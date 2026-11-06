@@ -16,6 +16,9 @@ import rv32im_types::*;
 
 );   
 
+    parameter RESERVATION_DEPTH=8;
+    parameter FUNCTIONAL_UNITS=4;
+
     // ififo ports
     logic   [31:0]              ififo_data_i;
     logic   [31:0]              ififo_data_o;
@@ -100,22 +103,33 @@ import rv32im_types::*;
         .*
     );
 
-    s_dispatch s_dispatch(
+    logic [31:0]    forwarding_broadcast_data   [FUNCTIONAL_UNITS];
+    logic [5:0]     forwarding_broadcast_addr   [FUNCTIONAL_UNITS];
+    logic           is_dp_full                  [FUNCTIONAL_UNITS];
+    logic           dp_is_valid                 [FUNCTIONAL_UNITS];
+    stage_reg_t     dp_is_valid                 [FUNCTIONAL_UNITS];
+    s_dispatch #(.BROADCAST_WIDTH(FUNCTIONAL_UNITS)) s_dispatch(
         .*
     );
 
-    // s_execute s_execute(
-    //     .*
-    // );
+    stage_reg_t     fu_stage                    [FUNCTIONAL_UNITS];
+    logic           fu_ready                    [FUNCTIONAL_UNITS];
+    s_issue #(.BROADCAST_WIDTH(FUNCTIONAL_UNITS), .DEPTH(RESERVATION_DEPTH)) s_issue(
+        .*
+    );
+    
+    // FUNCTIONAL UNITS
+    
+    // Index 0 (inst_type=INT): INT/BR
 
-    // s_memory s_memory(
-    //     .*
-    // );
+    // Index 1 (inst_type=MEM): MEM
 
-    // s_writeback s_writeback(
-    //     .*
-    // );
+    // Index 2 (inst_type=MUL): MUL
 
+    // Index 3 (inst_type=DIV): DIV
 
+    // WRITEBACK STAGE HERE
+
+    // COMMIT STAGE HERE
     
 endmodule : cpu
