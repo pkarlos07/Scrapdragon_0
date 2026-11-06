@@ -42,7 +42,7 @@ import rv32im_types::*;
             full            <= '0;
             empty           <= 1'b1;
         end else begin
-            data_o <= (push && empty) ? data_i : queue[next_re];
+            //data_o <= (push && empty) ? data_i : queue[next_re];
             if (push && pop) begin // if we are reading and writing (always valid)
                 queue[next_wr]  <= data_i;
                 //data_o          <= (empty || next_re_pop == next_wr) ? data_i : queue[next_re_pop];
@@ -85,8 +85,9 @@ import rv32im_types::*;
         end
     end
 
-    // optimization to forward first ready instruction
+    // COMBINATIONALLY OUTPUT THE FIRST VALID INSTRUCTION
     always_comb begin
+        data_o = queue[0];
         for (integer j=(DEPTH-1); j>=0; j++) begin
             // since unallocated entries are set to all 0s, we can assert the valid bit without comparing pointers
             if (queue[j].rs1_valid && queue[j].rs2_valid) begin

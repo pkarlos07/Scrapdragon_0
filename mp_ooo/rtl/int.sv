@@ -8,12 +8,14 @@ import rv32im_types::*;
     output  stage_reg_t         fu_stage_out
 ); 
 
+    stage_reg_t fu_stage_next;
+
     logic [31:0] aluout;
 
     logic [31:0] rs1_v, rs2_v;
     always_comb begin
-        rs1_v = ex_i.rs1_v;
-        rs2_v = ex_i.rs2_v;
+        rs1_v = fu_stage_in.rs1_v;
+        rs2_v = fu_stage_in.rs2_v;
     end
 
     logic signed   [31:0] as;
@@ -66,48 +68,39 @@ import rv32im_types::*;
         endcase
     end
 
-    logic   [3:0]   mem_rmask_reg;
-    assign mem_rmask = mem_rmask_reg;
-    logic   [3:0]   mem_wmask_reg;
-    assign mem_wmask = mem_wmask_reg;
-    logic   [31:0]  mem_addr_reg;
-    assign mem_addr = mem_addr_reg;
-    logic   [31:0]  mem_wdata_reg;
-    assign mem_wdata = mem_wdata_reg;
-
     always_comb begin
-        fu_stage_out.valid = fu_stage_in.valid;
-        fu_stage_out.rd_v = aluout;
-        fu_stage_out.rd_s = fu_stage_in.rd_s;
-        fu_stage_out.regf_we = fu_stage_in.regf_we;
-        if (fu_stage_in.rd_v_valid) begin
-            fu_stage_out.rd_v = fu_stage_in.rd_v;
-        end else if (fu_stage_in.br_en_to_rd_v) begin
-            fu_stage_out.rd_v = {31'd0, br_en};
+        fu_stage_next = fu_stage_in;
+        fu_stage_next.alu_out = aluout;
+        // only validate if both registers are valid
+        fu_stage_next.valid = fu_stage_in.valid & fu_stage_in.rs1_valid & fu_stage_in.rs2_valid;
+        if (fu_stage_in.br_en_to_rd_v) begin
+            fu_stage_next.rd_v = {31'd0, br_en};
         end else begin
-            fu_stage_out.rd_v = aluout;
+            fu_stage_next.rd_v = aluout;
         end
-        br_taken_reg = '0;
-        br_target_reg = fu_stage_in.pc + 'd4;
-        if (fu_stage_in.is_control_op && fu_stage_in.valid) begin
-            br_taken_reg = 1'b1;
-            unique case (fu_stage_in.alu_pc_sel)
-                jal : br_target_reg = (fu_stage_in.pc + fu_stage_in.j_imm) & 32'hfffffffe;
-                jalr : br_target_reg = (rs1_v + fu_stage_in.i_imm) & 32'hfffffffe;
-                br : begin 
-                    br_target_reg = fu_stage_in.pc + fu_stage_in.b_imm;
-                    br_taken_reg = br_en;
-                end
-                default : br_target_reg = fu_stage_in.pc + 'd4;
-            endcase
+
+        // branching logic
+        fu_stage_next.br_taken = '0;
+        fu_stage_next.br_target = fu_stage_in.pc + 'd4;
+        if (fu_stage_in.is_jump) begin
+            fu_stage_next.br_taken = 1'b1;
+            fu_stage_next.br_target = aluout & 32'hfffffffe;
+        end else if (fu_stage_in.is_branch) begin
+            fu_stage_next.br_taken = br_en;
+            fu_stage_next.br_target = aluout;
         end
     end
-
-    //forward certain items for monitor purposes:
     
-    always_comb begin
-        fu_stage_out = fu_stage_in;
-        fu_stage_out.pc_next = br_taken ? br_target : ex_i.pc_next;
+    always_ff @(posedge clk) begin
+        if (rst || flush) begin
+            // reset or flush instruction case
+            fu_stage_out.valid       <= '0;
+        end else if (load_stall) begin
+            // nop (bubble)
+            fu_stage_out.valid       <= '0;
+        end else begin
+            fu_stage_out <= fu_stage_next;
+        end
     end
 
 endmodule : s_int

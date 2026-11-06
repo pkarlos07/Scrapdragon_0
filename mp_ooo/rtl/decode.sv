@@ -45,7 +45,8 @@ import rv32im_types::*;
     
     alu_m1_sel_t    alu_m1_sel;
     alu_m2_sel_t    alu_m2_sel;
-    wb_mux_sel_t    wb_mux_sel;
+    //wb_mux_sel_t    wb_mux_sel;
+    logic           br_en_to_rd_v, is_jump, is_branch;
 
     inst_type       m_inst_type;
 
@@ -64,7 +65,9 @@ import rv32im_types::*;
         next_alu_op = alu_op_add;
         next_cmp_op = branch_f3_blt;
         rd_s        = inst[11:7];
-        m_inst_type   = INT;
+        m_inst_type = INT;
+        is_jump     = '0;
+        is_branch   = '0;  
 
         // instruction type (immediate), mux/register selection
         unique case (opcode)
@@ -81,21 +84,21 @@ import rv32im_types::*;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
                 rs1_s       = '0;
-                m_inst_type   = INT;
+                m_inst_type = INT;
             end
             op_b_load: begin
                 imm         = i_imm;
                 alu_m2_sel  = imm_out;
                 wb_mux_sel  = mem_out;
                 regf_we     = 1'b1;
-                m_inst_type   = MEM;
+                m_inst_type = MEM;
             end
             op_b_store: begin
                 imm         = s_imm;
                 alu_m2_sel  = imm_out;
                 rs2_s       = inst[24:20];
                 rd_s        = '0;
-                m_inst_type   = MEM;
+                m_inst_type = MEM;
             end
             op_b_reg: begin
                 imm         = '0;
@@ -112,13 +115,14 @@ import rv32im_types::*;
                 imm         = i_imm;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
-                m_inst_type   = INT;
+                m_inst_type = INT;
             end
             op_b_jalr: begin
                 imm         = i_imm;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
-                m_inst_type   = INT;
+                m_inst_type = INT;
+                is_jump     = 1'b1;
             end
             op_b_jal: begin
                 imm         = j_imm;
@@ -126,7 +130,8 @@ import rv32im_types::*;
                 alu_m2_sel  = imm_out;
                 regf_we     = 1'b1;
                 rs1_s       = '0;
-                m_inst_type   = INT;
+                m_inst_type = INT;
+                is_jump     = 1'b1;
             end
             op_b_br: begin
                 imm         = b_imm;
@@ -135,7 +140,8 @@ import rv32im_types::*;
                 rs2_s       = inst[24:20];
                 next_cmp_op = branch_f3_t'(funct3);
                 rd_s        = '0;
-                m_inst_type   = INT;
+                is_branch   = 1'b1;
+                m_inst_type = INT;
             end
             default: begin
                 imm         = '0;
@@ -143,6 +149,7 @@ import rv32im_types::*;
         endcase
   
         // alu op / cmp op selection
+        br_en_to_rd_v = 1'b0;
         if (opcode == op_b_reg || opcode == op_b_imm) begin
             unique case (funct3)
                 arith_f3_add:   next_alu_op = (opcode == op_b_reg && funct7[5]) ? alu_op_sub : alu_op_add; // need op_b_reg here
@@ -152,8 +159,14 @@ import rv32im_types::*;
                 arith_f3_or:    next_alu_op = alu_op_or;
                 arith_f3_and:   next_alu_op = alu_op_and;
 
-                arith_f3_slt:   next_cmp_op = branch_f3_blt;
-                arith_f3_sltu:  next_cmp_op = branch_f3_bltu;
+                arith_f3_slt:   begin
+                    next_cmp_op = branch_f3_blt;
+                    br_en_to_rd_v = 1'b1; // need to signal to execute so that it doesn't have to do decoding
+                end
+                arith_f3_sltu:  begin
+                    next_cmp_op = branch_f3_bltu;
+                    br_en_to_rd_v = 1'b1;
+                end
             endcase
         end
     end
@@ -186,11 +199,13 @@ import rv32im_types::*;
             id_dp_stage_reg.cmp_op      <= next_cmp_op;
             id_dp_stage_reg.alu_m1_sel  <= alu_m1_sel;
             id_dp_stage_reg.alu_m2_sel  <= alu_m2_sel;
-            id_dp_stage_reg.wb_mux_sel  <= wb_mux_sel;
+            id_dp_stage_reg.br_en_to_rd_v  <= br_en_to_rd_v;
             id_dp_stage_reg.regf_we     <= regf_we;
             id_dp_stage_reg.opcode      <= opcode;
             id_dp_stage_reg.funct3      <= funct3;
             id_dp_stage_reg.i_type      <= m_inst_type;
+            id_dp_stage_reg.is_jump     <= is_jump;
+            id_dp_stage_reg.is_branch   <= is_branch;
         end
     end
 

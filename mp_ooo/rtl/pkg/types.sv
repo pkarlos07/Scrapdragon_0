@@ -171,6 +171,11 @@ package rv32im_types;
         alu_m2_sel_t        alu_m2_sel;
         pc_mux_sel_t        pc_mux_sel;
         //wb_mux_sel_t        wb_mux_sel;
+        logic               br_en_to_rd_v;
+        // these two are self explanatory but neccesary to avoid decoding in the functional unit
+        logic               is_jump;
+        logic               is_branch;
+        logic               regf_we;
 
         alu_ops             alu_op;
         branch_f3_t         cmp_op;
@@ -182,7 +187,8 @@ package rv32im_types;
 
         // From Execute
         logic   [31:0]      alu_out;
-        logic   [31:0]      br_target; // jump (pc) adder
+        logic   [31:0]      br_target; // jump (pc) addr
+        logic               br_taken;
 
         // From Memory
         logic   [31:0]      mem_rdata;
