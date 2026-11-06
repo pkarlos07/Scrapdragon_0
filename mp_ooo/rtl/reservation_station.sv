@@ -35,7 +35,7 @@ import rv32im_types::*;
         if (rst) begin
             next_wr         <= '0;
             next_re         <= '0;
-            data_o          <= '0;
+            //data_o          <= '0;
             for (integer i = 0; i < DEPTH; i++) begin
                 queue[i]    <= '0;
             end
@@ -45,12 +45,12 @@ import rv32im_types::*;
             data_o <= (push && empty) ? data_i : queue[next_re];
             if (push && pop) begin // if we are reading and writing (always valid)
                 queue[next_wr]  <= data_i;
-                data_o          <= (empty || next_re_pop == next_wr) ? data_i : queue[next_re_pop];
+                //data_o          <= (empty || next_re_pop == next_wr) ? data_i : queue[next_re_pop];
                 // extra condition since queue will not be updated in time if the pointers are 1 away
                 next_wr         <= next_wr_push;
                 next_re         <= next_re_pop;
             end else if (pop && !empty) begin // if this is a valid read
-                data_o          <= queue[next_re_pop];
+                //data_o          <= queue[next_re_pop];
                 queue[next_re_pop] <= '0;
                 if (next_re_pop == next_wr) begin
                     // if we are about to get pointer collision, mark for no reads until a write
@@ -81,6 +81,15 @@ import rv32im_types::*;
                         queue[j].rs2_valid <= 1'b1;
                     end
                 end
+            end
+        end
+    end
+
+    always_comb begin
+        for (integer j=(DEPTH-1); j>=0; j++) begin
+            // since unallocated entries are set to all 0s, we can assert the valid bit without comparing pointers
+            if (queue[j].rs1_valid && queue[j].rs2_valid) begin
+                data_o = queue[j];
             end
         end
     end
