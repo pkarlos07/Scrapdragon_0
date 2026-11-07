@@ -18,6 +18,7 @@ import rv32im_types::*;
 
     parameter RESERVATION_DEPTH=8;
     parameter FUNCTIONAL_UNITS=4;
+    parameter PRF_WPORTS=4;
 
     // ififo ports
     logic   [31:0]              ififo_data_i;
@@ -28,15 +29,16 @@ import rv32im_types::*;
     logic                       ififo_empty;
 
     // prf ports
-    logic                       prf_we;
-    logic                       prf_alloc;
-    logic                       prf_dealloc;
-    logic   [31:0]              prf_rd_v;
-    logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s, prf_rd_s;
-    logic   [(PRF_BITS-1):0]    prf_old_paddr;
-    logic   [(PRF_BITS-1):0]    prf_new_paddr;
+    logic   [(PRF_WPORTS-1):0]  prf_wmask;
+    logic   [(PRF_BITS-1):0]    prf_rd_s    [PRF_WPORTS];
+    logic   [31:0]              prf_rd_v    [PRF_WPORTS];   
+    logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s;
     logic   [31:0]              prf_rs1_v, prf_rs2_v;
-
+    logic                       prf_alloc;
+    logic   [(PRF_BITS-1):0]    prf_new_paddr;
+    logic                       prf_dealloc;
+    logic   [(PRF_BITS-1):0]    prf_old_paddr;
+    
     // raaft ports
     logic                       raaft_dp_we;
     logic                       raaft_cm_we;  
@@ -65,7 +67,8 @@ import rv32im_types::*;
     );
 
     prf #(
-        .SIZE(PRF_BITS)
+        .SIZE(PRF_BITS),
+        .WPORTS(PRF_WPORTS)
     ) prf (
         .*,
         .alloc(prf_alloc),
