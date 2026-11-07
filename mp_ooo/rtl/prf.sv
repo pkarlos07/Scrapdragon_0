@@ -83,11 +83,15 @@ import rv32im_types::*;
     end
 
     // TODO: NEEDS UPDATING
-    assign rs1 = (prf_we && rd_s == rs1_s)
-            ? rd_v : data[rs1_s];
-
-    assign rs2 = (prf_we && rd_s == rs2_s)
-            ? rd_v : data[rs2_s];
+    // logic for reading while writing
+    // assign rs1 = (prf_we && rd_s == rs1_s)
+    //         ? rd_v : data[rs1_s];
+    //
+    // assign rs2 = (prf_we && rd_s == rs2_s)
+    //         ? rd_v : data[rs2_s];
+    
+    assign rs1 = data[rs1_s];
+    assign rs2 = data[rs2_s];
 
     assign empty    = (used_bitmap == '0);
     assign full     = (used_bitmap == '1);
