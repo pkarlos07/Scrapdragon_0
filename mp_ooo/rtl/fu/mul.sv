@@ -11,7 +11,7 @@ import rv32im_types::*;
     parameter b_width = 32;
 
     logic   [63:0]  product;
-    logic   [31:0]  output;
+    logic   [31:0]  out;
     logic           a_tc, b_tc;
 
     `include "DW_dp_mult_comb_function.inc"
@@ -39,14 +39,14 @@ import rv32im_types::*;
                 output  = product[63:32];
             end
             muldiv_f3_mulhsu: begin
-                // multiply high, unsigned
-                a_tc  = '0;
+                // multiply high, signed * unsigned
+                a_tc  = '1;
                 b_tc  = '0;
                 output  = product[63:32];
             end
             muldiv_f3_mulhu: begin
-                // multiply high, signed * unsigned
-                a_tc  = '1;
+                // multiply high, unsigned
+                a_tc  = '0;
                 b_tc  = '0;
                 output  = product[63:32];
             end
@@ -68,7 +68,7 @@ import rv32im_types::*;
             fu_stage_out.valid      <= '0;
         end else begin
             fu_stage_out            <= fu_stage_in;
-            fu_stage_out.rd_v       <= output;
+            fu_stage_out.rd_v       <= out;
         end
     end
 

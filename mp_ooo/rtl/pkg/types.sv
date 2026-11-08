@@ -186,7 +186,7 @@ package rv32im_types;
         logic   [31:0]      mem_addr;
 
         // From Execute
-        logic   [31:0]      alu_out;
+        logic   [31:0]      rd_v;
         logic   [31:0]      br_target; // jump (pc) addr
         logic               br_taken;
 
