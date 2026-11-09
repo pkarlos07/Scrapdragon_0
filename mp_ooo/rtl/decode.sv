@@ -8,6 +8,9 @@ import rv32im_types::*;
     output  logic               ififo_pop,
     input   logic               ififo_empty,
 
+    input   logic               prf_full,
+    input   logic               rob_full,
+
     output  stage_reg_t         id_dp_instr
 );
     logic mem_wait, load_stall, flush;
@@ -172,7 +175,7 @@ import rv32im_types::*;
         if (rst || flush) begin
             // reset or flush instruction case
             id_dp_instr.valid       <= '0;
-        // end else if (mem_wait) begin
+        // end else if (prf_full || rob_full) begin
         //     // hold instruction but preserve writeback values
         //     if (id_dp_instr.valid && mm_wb_rd_s != '0) begin
         //         if (id_dp_instr.rs1_addr == mm_wb_rd_s)
@@ -186,7 +189,7 @@ import rv32im_types::*;
         end else begin
             id_dp_instr.inst        <= inst;
             id_dp_instr.pc          <= pc;
-            id_dp_instr.valid       <= '1;
+            id_dp_instr.valid       <= !ififo_empty;
             id_dp_instr.rs1_addr    <= rs1_s;
             id_dp_instr.rs2_addr    <= rs2_s;
             id_dp_instr.rd_addr     <= rd_s;

@@ -37,10 +37,6 @@ import rv32im_types::*;
 
     logic br_en;
 
-    logic flush, load_stall;
-    assign flush = '0;
-    assign load_stall = '0;
-
     always_comb begin
         unique case (fu_stage_in.cmp_op)
             branch_f3_beq : br_en = (au == bu);

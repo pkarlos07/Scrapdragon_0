@@ -13,14 +13,11 @@ import rv32im_types::*;
     input   logic   [31:0]      dram_raddr,
     input   logic   [63:0]      dram_rdata,
     input   logic               dram_rvalid
-
-);   
+);
 
     parameter RESERVATION_DEPTH = 8;
     parameter FUNCTIONAL_UNITS = 1;  // CHANGE ME WHEN MORE ARE IMPLEMENTED
     parameter PRF_WPORTS = FUNCTIONAL_UNITS;
-    parameter ROB_SIZE = 64;
-    parameter ROB_BITS = $clog2(ROB_SIZE);
 
     // ififo ports
     logic   [63:0]              ififo_data_i;
@@ -40,6 +37,7 @@ import rv32im_types::*;
     logic   [(PRF_BITS-1):0]    prf_new_paddr;
     logic                       prf_dealloc;
     logic   [(PRF_BITS-1):0]    prf_old_paddr;
+    logic                       prf_full;
     
     // raaft ports
     logic                       raaft_dp_we;
@@ -51,6 +49,7 @@ import rv32im_types::*;
     logic                       raaft_rs1_valid, raaft_rs2_valid;
     logic   [4:0]               raaft_cm_rd_addr;
     logic   [(PRF_BITS-1):0]    raaft_new_aaddr;
+    logic   [(PRF_BITS-1):0]    raaft_old_paddr;
 
     // rob ports
     logic           rob_commit;
@@ -61,6 +60,8 @@ import rv32im_types::*;
     logic   [(ROB_BITS-1):0]    rob_idx;
     logic           rob_full;
     logic           rob_empty;
+    logic   [(ROB_BITS-1):0]    wb_rob_idx  [FUNCTIONAL_UNITS];
+    logic           wb_rob_done             [FUNCTIONAL_UNITS];
     
     // decode ports
     stage_reg_t     id_dp_instr;
@@ -80,7 +81,14 @@ import rv32im_types::*;
     stage_reg_t     fu_wb_instr                 [FUNCTIONAL_UNITS];
 
     // writeback ports
-    stage_reg_t     wb_cm_instr                 [FUNCTIONAL_UNITS];
+    rvfi_t          wb_rvfi                     [FUNCTIONAL_UNITS];
+
+    // hazard signals
+    logic   flush;
+    logic   load_stall;
+
+    assign flush = '0;
+    assign load_stall = '0;
 
     assign dram_write = '0;
     assign dram_wdata = 'x;
@@ -135,12 +143,13 @@ import rv32im_types::*;
         .rs1_valid(raaft_rs1_valid),
         .rs2_valid(raaft_rs2_valid),
         .cm_rd_addr(raaft_cm_rd_addr),
-        .new_aaddr(raaft_new_aaddr)
+        .new_aaddr(raaft_new_aaddr),
+        .old_paddr(raaft_old_paddr)
     );
 
     // re-order buffer
     rob #(
-        .ROB_SIZE(64)
+        .WPORTS(FUNCTIONAL_UNITS)
     ) rob (
         .*
     );
@@ -156,8 +165,7 @@ import rv32im_types::*;
     );
 
     s_dispatch #(
-        .BROADCAST_WIDTH(FUNCTIONAL_UNITS),
-        .ROB_BITS(ROB_BITS)
+        .BROADCAST_WIDTH(FUNCTIONAL_UNITS)
     ) s_dispatch(
         .*
     );
@@ -205,5 +213,34 @@ import rv32im_types::*;
     s_commit s_commit(
         .*
     );
+
+
+
+    // rvfi order/valid signals
+    rvfi_t rvfi;
+    logic rvfi_valid;
+    logic [63:0] order;
+
+    assign rvfi_valid = !rst && !rob_empty && rob_commit;
+    assign rvfi       = rvfi_valid ? cm_rob_entry.rvfi_data : '0;
+
+    always_ff @(posedge clk) begin
+        if (rst)
+            order <= 64'd0;
+        else if (rvfi_valid)
+            order <= order + 64'd1;
+
+            if (!rst) begin
+        $display(
+            "rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
+            rvfi_valid,
+            rob_commit,
+            rob_empty,
+            rob.head_ptr,
+            rob.tail_ptr,
+            peek_rob_entry.done
+        );
+    end
+    end
     
 endmodule : cpu

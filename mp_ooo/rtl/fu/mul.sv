@@ -1,9 +1,9 @@
-module s_div
+module s_mul
 import rv32im_types::*;
 (
     input   logic               clk,
     input   logic               rst,
-    input   logic               flush
+    input   logic               flush,
 
     input   stage_reg_t         fu_stage_in,
     output  stage_reg_t         fu_stage_out
@@ -19,8 +19,6 @@ import rv32im_types::*;
 
     logic   [63:0]  product;
     logic   [31:0]  rd_v;
-
-    `include "DW_mult_pipe.v"
 
     // input handling selection
     //      converting to unsigned for signed operations
@@ -55,13 +53,13 @@ import rv32im_types::*;
     end
 
     // instantiate synopsis IP
-    DW_mult_pipe multiplier #(
+    DW_mult_pipe #(
         .a_width(a_width), 
         .b_width(b_width),
         .num_stage(stages+1),
         // +1 to account for how the IP does timing (see figures 1-1 and 1-2 in dw_div_pipe.pdf)
         .stall_mode(0)      // not stallable
-        ) (
+    ) multiplier (
         .clk(clk),
         .rst_n(~rst), // active low
         .en(1'b1), // keep high since pipelined
@@ -85,7 +83,9 @@ import rv32im_types::*;
             muldiv_f3_mulhsu: begin
                 // multiply, signed times unsigned (output upper half)
                 //      sign of result is equal to the sign of rs1
-                rd_v = stage_buffer[stages-1].rs1_v[31] ? ~product[63:32] + 1'b1 : product[63:32];
+                rd_v = (product[63:32] - (stage_buffer[stages - 1].rs1_v[31])
+                            ? stage_buffer[stages - 1].rs2_v
+                            : 32'd0);
             end
             default: begin // mulhu
                 // multiply, unsigned (output upper half)
@@ -98,21 +98,23 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst || flush) begin
             // reset or flush instruction case
-            for (integer i=0; i<tages; i++) begin
-                stage_buffer[i].valid = '0;
+            for (integer i = 0; i < stages; i++) begin
+                stage_buffer[i].valid <= '0;
             end
             fu_stage_out.valid      <= '0;
         end else begin
             // every stage gets propogated
             stage_buffer[0]         <= fu_stage_in;
-            for (integer i=0; i<stages-1; i++) begin
+            for (integer i = 0; i < stages-1; i++) begin
                 stage_buffer[i+1]     <= stage_buffer[i];
             end
             fu_stage_out            <= stage_buffer[stages-1];
             fu_stage_out.rd_v       <= rd_v;
-            fu_stage_out.valid      <= fu_stage_out.valid & fu_stage_out.rs1_valid & fu_stage_out.rs2_valid;
+            fu_stage_out.valid      <= stage_buffer[stages - 1].valid
+                           & stage_buffer[stages - 1].rs1_valid
+                           & stage_buffer[stages - 1].rs2_valid;
         end
     end
 
 
-endmodule : s_div
+endmodule : s_mul

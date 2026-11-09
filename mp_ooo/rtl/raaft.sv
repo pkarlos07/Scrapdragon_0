@@ -15,7 +15,8 @@ import rv32im_types::*;
 
     // Commit ports
     input   logic   [4:0]               cm_rd_addr,
-    input   logic   [(PRF_BITS-1):0]    new_aaddr
+    input   logic   [(PRF_BITS-1):0]    new_aaddr,
+    output  logic   [(PRF_BITS-1):0]    old_paddr
 );
 
 //    typedef struct packed {
@@ -26,6 +27,8 @@ import rv32im_types::*;
 
     raaft_entry     data    [32];
     logic   [31:0]  rs1, rs2;
+
+    assign old_paddr = data[cm_rd_addr].aaddr;
 
     // write new data
     always_ff @(posedge clk) begin

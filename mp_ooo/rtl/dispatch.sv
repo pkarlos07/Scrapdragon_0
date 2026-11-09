@@ -2,8 +2,6 @@ module s_dispatch
 import rv32im_types::*;
 #(
     parameter BROADCAST_WIDTH = 4,
-    parameter ROB_SIZE = 64,
-    parameter ROB_BITS = $clog2(ROB_SIZE),
     parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
 )
 (
@@ -27,6 +25,7 @@ import rv32im_types::*;
     // prf ports
     input   logic   [(PRF_BITS-1):0]    prf_new_paddr,
     input   logic   [31:0]              prf_rs1_v, prf_rs2_v,
+    input   logic                       prf_full,
 
     output  logic                       prf_alloc,
     output  logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s,
@@ -42,7 +41,7 @@ import rv32im_types::*;
     assign i_type = id_dp_instr.i_type;
 
     always_comb begin
-        if (rst || !id_dp_instr.valid) begin
+        if (rst || !id_dp_instr.valid && !prf_full) begin
             prf_alloc           = '0;
             prf_rs1_s           = 'x;
             prf_rs2_s           = 'x;
@@ -72,10 +71,9 @@ import rv32im_types::*;
 
     // make rob entry
     always_comb begin
-        if (rst || !id_dp_instr.valid || rob_full) begin
-            dp_rob_entry = '0;
-            rob_create_entry = '0;
-        end else begin
+        dp_rob_entry = '0;
+        rob_create_entry = '0;
+        if (!rst && id_dp_instr.valid && !rob_full) begin
         // rob entry = valid, done, i_type, rd_addr, rd_paddr, br_pred, br_taken
             dp_rob_entry.valid      = id_dp_instr.valid;
             dp_rob_entry.done       = '0;
@@ -90,8 +88,10 @@ import rv32im_types::*;
 
     always_ff @(posedge clk) begin
         if (rst) begin
-            dp_is_instr[i_type]         <= '0;
-            dp_is_valid[i_type]         <= '0;
+            for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
+                dp_is_instr[i]              <= '0;
+                dp_is_valid[i]              <= '0;
+            end
         end else if (!is_dp_full[i_type]) begin
             dp_is_instr[i_type]             <= id_dp_instr;
             dp_is_valid[i_type]             <= id_dp_instr.valid;
