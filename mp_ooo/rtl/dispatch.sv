@@ -87,12 +87,11 @@ import rv32im_types::*;
     end
 
     always_ff @(posedge clk) begin
-        if (rst) begin
-            for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
-                dp_is_instr[i]              <= '0;
-                dp_is_valid[i]              <= '0;
-            end
-        end else if (!is_dp_full[i_type]) begin
+        for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
+            dp_is_instr[i]              <= '0;
+            dp_is_valid[i]              <= '0;
+        end
+        if (!is_dp_full[i_type]) begin
             dp_is_instr[i_type]             <= id_dp_instr;
             dp_is_valid[i_type]             <= id_dp_instr.valid;
 

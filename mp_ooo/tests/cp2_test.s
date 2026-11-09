@@ -1,7 +1,7 @@
 .section .text
 .globl _start
 _start:
-    addi            x1, x0, 20
+    mul            x1, x0, x1
     nop             
     nop
     nop
@@ -13,7 +13,7 @@ _start:
     nop
     nop
     nop
-    addi            x5, x0, -1
+    mulhsu            x5, x2, x1
     nop             
     nop
     nop
@@ -25,7 +25,7 @@ _start:
     nop
     nop
     nop
-    sltiu           x28, x23, 0
+    mulh           x28, x23, x5
     nop             # nops in between to prevent hazard
     nop
     nop

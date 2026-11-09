@@ -157,9 +157,9 @@ package rv32im_types;
 
     typedef enum logic [1:0] {
         INT     =   2'b00,
-        MUL     =   2'b10,
-        DIV     =   2'b11,
-        MEM     =   2'b01
+        MUL     =   2'b01,
+        DIV     =   2'b10,
+        MEM     =   2'b11
     } inst_type;
 
     typedef struct packed {

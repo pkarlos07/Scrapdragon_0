@@ -46,7 +46,7 @@ top_tb:
     binary_compilation_enabled: true
     sram_compilation_enabled: true
 
-    dw_ips: [DW_mult_pipe, DW_div_pipe]
+    dw_ips: [DW_mult_pipe, DW_div_pipe, DW02_mult]
   syn:
     <<: *common_synthesis
     design_top: cpu
