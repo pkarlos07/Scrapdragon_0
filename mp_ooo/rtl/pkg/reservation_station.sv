@@ -23,68 +23,100 @@ import rv32im_types::*;
 );
     stage_reg_t   queue   [DEPTH];
 
-    logic [DEPTH_LOG2-1:0] next_wr;
-    logic [DEPTH_LOG2-1:0] next_re;
+    logic   [(DEPTH-1):0]   occupied;
 
-    logic [DEPTH_LOG2-1:0] next_wr_push;
-    logic [DEPTH_LOG2-1:0] next_re_pop;
-    assign next_wr_push = (next_wr == DEPTH-1) ? '0 : next_wr + 'd1;
-    assign next_re_pop = (next_re == DEPTH-1) ? '0 : next_re + 'd1;
+    logic   [DEPTH_LOG2-1:0] free_idx;
+    logic   [DEPTH_LOG2-1:0] issue_idx;
+
+    logic   free_found;
+    logic   issue_found;
+
+    always_comb begin
+        free_found  = 1'b0;
+        issue_found = 1'b0;
+        free_idx    = '0;
+        issue_idx   = '0;
+        data_o      = '0;
+
+        for (integer j = 0; j < DEPTH; j++) begin
+            if (!occupied[j] && !free_found) begin
+                free_found = 1'b1;
+                free_idx   = DEPTH_LOG2'(j);
+            end
+
+            if (occupied[j] &&
+                queue[j].valid &&
+                queue[j].rs1_valid &&
+                queue[j].rs2_valid &&
+                !issue_found) begin
+
+                issue_found = 1'b1;
+                issue_idx   = DEPTH_LOG2'(j);
+                data_o      = queue[j];
+            end
+        end
+    end
+
+    assign full  = !free_found;
+    assign empty = (occupied == '0);
 
     always_ff @(posedge clk) begin
         if (rst) begin
-            next_wr         <= '0;
-            next_re         <= '0;
-            //data_o          <= '0;
-            for (integer i = 0; i < DEPTH; i++) begin
-                queue[i]    <= '0;
+            occupied <= '0;
+
+            for (integer j = 0; j < DEPTH; j++) begin
+                queue[j] <= '0;
             end
         end else begin
-            //data_o <= (push && empty) ? data_i : queue[next_re];
-            if (push && pop) begin // if we are reading and writing (always valid)
-                queue[next_wr]  <= data_i;
-                //data_o          <= (empty || next_re_pop == next_wr) ? data_i : queue[next_re_pop];
-                // extra condition since queue will not be updated in time if the pointers are 1 away
-                next_wr         <= next_wr_push;
-                next_re         <= next_re_pop;
-            end else if (pop && !empty) begin // if this is a valid read
-                //data_o          <= queue[next_re_pop];
-                queue[next_re_pop] <= '0;
-                next_re         <= next_re_pop;
-            end else if (push && !full) begin // if this is a valid write
-                queue[next_wr]  <= data_i;
-                next_wr         <= next_wr_push;
+            for (integer j = 0; j < DEPTH; j++) begin
+                if (occupied[j]) begin
+                    for (integer i = 0; i < BROADCAST_WIDTH; i++) begin
+                        if (!queue[j].rs1_valid &&
+                            queue[j].rs1_addr ==
+                                forwarding_broadcast_addr[i]) begin
+                            queue[j].rs1_v <= forwarding_broadcast_data[i];
+                            queue[j].rs1_valid <= 1'b1;
+                        end
+
+                        if (!queue[j].rs2_valid &&
+                            queue[j].rs2_addr ==
+                                forwarding_broadcast_addr[i]) begin
+                            queue[j].rs2_v <= forwarding_broadcast_data[i];
+                            queue[j].rs2_valid <= 1'b1;
+                        end
+                    end
+                end
             end
 
+            // Remove exactly the instruction presented on data_o.
+            if (pop && issue_found) begin
+                occupied[issue_idx] <= 1'b0;
+                queue[issue_idx]    <= '0;
+            end
 
-            // now we do the broadcast checking - this is why this is a separate module from regular FIFOs
-            for (integer j=0; j<DEPTH; j++) begin
-                for (integer i=0; i<BROADCAST_WIDTH; i++) begin // rs1 hazard checking
-                    if (!queue[j].rs1_valid && (queue[j].rs1_addr == forwarding_broadcast_addr[i])) begin
-                        queue[j].rs1_v <= forwarding_broadcast_data[i];
-                        queue[j].rs1_valid <= 1'b1;
+            // Insert only into a currently free slot.
+            if (push && free_found) begin
+                occupied[free_idx] <= 1'b1;
+                queue[free_idx]    <= data_i;
+
+                // Capture broadcasts arriving on the insertion edge.
+                for (integer i = 0; i < BROADCAST_WIDTH; i++) begin
+                    if (!data_i.rs1_valid &&
+                        data_i.rs1_addr ==
+                            forwarding_broadcast_addr[i]) begin
+                        queue[free_idx].rs1_v <= forwarding_broadcast_data[i];
+                        queue[free_idx].rs1_valid <= 1'b1;
                     end
-                    if (!queue[j].rs2_valid && (queue[j].rs2_addr == forwarding_broadcast_addr[i])) begin
-                        queue[j].rs2_v <= forwarding_broadcast_data[i];
-                        queue[j].rs2_valid <= 1'b1;
+
+                    if (!data_i.rs2_valid &&
+                        data_i.rs2_addr ==
+                            forwarding_broadcast_addr[i]) begin
+                        queue[free_idx].rs2_v <= forwarding_broadcast_data[i];
+                        queue[free_idx].rs2_valid <= 1'b1;
                     end
                 end
             end
         end
     end
-
-    // COMBINATIONALLY OUTPUT THE FIRST VALID INSTRUCTION
-    always_comb begin
-        data_o = queue[0];
-        for (integer j = (DEPTH-1); j >= 0; j--) begin
-            // since unallocated entries are set to all 0s, we can assert the valid bit without comparing pointers
-            if (queue[j].rs1_valid && queue[j].rs2_valid) begin
-                data_o = queue[j];
-            end
-        end
-    end
-
-    assign full = (next_wr_push == next_re);
-    assign empty = (next_re_pop == next_wr);
 
 endmodule : reservation_station

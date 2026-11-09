@@ -3,6 +3,8 @@ package rv32im_types;
 
     parameter PRF_SIZE = 64;
     parameter PRF_BITS = $clog2(PRF_SIZE);
+    parameter ROB_SIZE = 256;
+    parameter ROB_BITS = $clog2(ROB_SIZE);
 
     typedef enum logic {
         rs1_out = 1'b0,
@@ -170,6 +172,25 @@ package rv32im_types;
         logic               valid;
         logic   [31:0]      value;
     } prf_entry;
+    
+    typedef struct packed {
+        // logic                       valid;
+        // logic   [63:0]              order;
+        logic   [31:0]              inst;
+        logic   [4:0]               rs1_addr;
+        logic   [4:0]               rs2_addr;
+        logic   [31:0]              rs1_rdata;
+        logic   [31:0]              rs2_rdata;
+        logic   [4:0]               rd_addr;
+        logic   [31:0]              rd_wdata;
+        logic   [31:0]              pc_rdata;
+        logic   [31:0]              pc_wdata;
+        logic   [31:0]              mem_addr;
+        logic   [3:0]               mem_rmask;
+        logic   [3:0]               mem_wmask;
+        logic   [31:0]              mem_rdata;
+        logic   [31:0]              mem_wdata;
+    } rvfi_t;
 
     typedef struct packed {
         logic                       valid;
@@ -179,6 +200,7 @@ package rv32im_types;
         logic   [(PRF_BITS-1):0]    rd_paddr;
         logic                       br_pred;
         logic                       br_result;
+        rvfi_t                      rvfi_data;
     } rob_entry;
 
     typedef struct packed {
@@ -232,7 +254,7 @@ package rv32im_types;
         logic                       rs2_valid;
         logic                       rs2_rdy;
         logic   [(PRF_BITS-1):0]    rd_paddr;
-        logic   [(PRF_BITS-1):0]    rob_addr;
+        logic   [(ROB_BITS-1):0]    rob_addr;
         inst_type                   i_type;
 
     } stage_reg_t;

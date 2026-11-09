@@ -22,7 +22,8 @@ import rv32im_types::*;
     input   logic                   alloc,
     output  logic   [(BITS-1):0]    new_paddr,
     input   logic                   dealloc,
-    input   logic   [(BITS-1):0]    old_paddr
+    input   logic   [(BITS-1):0]    old_paddr,
+    output  logic                   prf_full
 );
 
     prf_entry               data [SIZE];
@@ -30,6 +31,7 @@ import rv32im_types::*;
 
     logic   [(SIZE-1):0]    used_bitmap;
     logic                   full, empty;
+    assign prf_full = full;
 
     // write logic
     always_ff @(posedge clk) begin
@@ -39,7 +41,7 @@ import rv32im_types::*;
             end
         end else begin
             for (integer i = 0; i < WPORTS; i++) begin
-                if (prf_wmask[i] && rd_s[i] != 5'd0) begin
+                if (prf_wmask[i] && rd_s[i] != '0) begin
                     data[rd_s[i]].value    <= rd_v[i];
                     data[rd_s[i]].valid    <= '1;
                 end
@@ -90,8 +92,8 @@ import rv32im_types::*;
     // assign rs2 = (prf_we && rd_s == rs2_s)
     //         ? rd_v : data[rs2_s];
     
-    assign rs1 = data[rs1_s];
-    assign rs2 = data[rs2_s];
+    assign rs1 = data[rs1_s].value;
+    assign rs2 = data[rs2_s].value;
 
     assign empty    = (used_bitmap == '0);
     assign full     = (used_bitmap == '1);
