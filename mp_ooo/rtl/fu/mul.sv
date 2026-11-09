@@ -63,7 +63,7 @@ import rv32im_types::*;
     DW_mult_pipe #(
         .a_width(a_width), 
         .b_width(b_width),
-        .num_stage(stages+1),
+        .num_stages(stages+1),
         // +1 to account for how the IP does timing (see figures 1-1 and 1-2 in dw_div_pipe.pdf)
         .stall_mode(0)      // not stallable
     ) multiplier (
