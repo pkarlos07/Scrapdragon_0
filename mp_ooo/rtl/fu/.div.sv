@@ -3,7 +3,7 @@ import rv32im_types::*;
 (
     input   logic               clk,
     input   logic               rst,
-    input   logic               flush
+    input   logic               flush,
 
     input   stage_reg_t         fu_stage_in,
     output  stage_reg_t         fu_stage_out
@@ -20,8 +20,6 @@ import rv32im_types::*;
     logic   [31:0]  remainder;
     logic   [31:0]  rd_v;
     logic           div_by_0_err;
-
-    `include "DW_div_pipe.v"
 
     // input handling selection
     //      converting to unsigned for signed operations

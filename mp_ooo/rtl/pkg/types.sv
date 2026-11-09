@@ -3,7 +3,7 @@ package rv32im_types;
 
     parameter PRF_SIZE = 64;
     parameter PRF_BITS = $clog2(PRF_SIZE);
-    parameter ROB_SIZE = 256;
+    parameter ROB_SIZE = 64;
     parameter ROB_BITS = $clog2(ROB_SIZE);
 
     typedef enum logic {
@@ -157,9 +157,9 @@ package rv32im_types;
 
     typedef enum logic [1:0] {
         INT     =   2'b00,
-        MEM     =   2'b01,
         MUL     =   2'b10,
-        DIV     =   2'b11
+        DIV     =   2'b11,
+        MEM     =   2'b01
     } inst_type;
 
     typedef struct packed {

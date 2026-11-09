@@ -6,8 +6,13 @@ import rv32im_types::*;
     input   logic               flush,
 
     input   stage_reg_t         fu_stage_in,
-    output  stage_reg_t         fu_stage_out
+    output  stage_reg_t         fu_stage_out,
+
+    output  logic               fu_ready,
+    output  logic   [31:0]      forwarding_broadcast_data,
+    output  logic   [4:0]       forwarding_broadcast_addr
 );
+
     parameter a_width = 32;
     parameter b_width = 32;
     parameter stages = 2;
@@ -19,6 +24,10 @@ import rv32im_types::*;
 
     logic   [63:0]  product;
     logic   [31:0]  rd_v;
+
+    assign fu_ready = '1;
+    assign forwarding_broadcast_addr = fu_stage_in.rd_addr;
+    assign forwarding_broadcast_data = rd_v;
 
     // input handling selection
     //      converting to unsigned for signed operations
@@ -83,7 +92,7 @@ import rv32im_types::*;
             muldiv_f3_mulhsu: begin
                 // multiply, signed times unsigned (output upper half)
                 //      sign of result is equal to the sign of rs1
-                rd_v = (product[63:32] - (stage_buffer[stages - 1].rs1_v[31])
+                rd_v = product[63:32] - (stage_buffer[stages - 1].rs1_v[31]
                             ? stage_buffer[stages - 1].rs2_v
                             : 32'd0);
             end

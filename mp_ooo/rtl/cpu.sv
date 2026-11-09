@@ -16,7 +16,7 @@ import rv32im_types::*;
 );
 
     parameter RESERVATION_DEPTH = 8;
-    parameter FUNCTIONAL_UNITS = 1;  // CHANGE ME WHEN MORE ARE IMPLEMENTED
+    parameter FUNCTIONAL_UNITS = 2;  // CHANGE ME WHEN MORE ARE IMPLEMENTED
     parameter PRF_WPORTS = FUNCTIONAL_UNITS;
 
     // ififo ports
@@ -189,20 +189,26 @@ import rv32im_types::*;
         .fu_ready(fu_ready[0])
     );
 
-    // Index 1 (inst_type=MEM): MEM
+    // Index 1 (inst_type=MUL): MUL
+    s_mul s_mul(
+        .*,
+        .fu_stage_in(is_fu_instr[1]),
+        .fu_stage_out(fu_wb_instr[1]),
+        .forwarding_broadcast_data(forwarding_broadcast_data[1]),
+        .forwarding_broadcast_addr(forwarding_broadcast_addr[1]),
+        .fu_ready(fu_ready[1])
+    );
+
+    // Index 2 (inst_type=DIV): DIV
+    // s_div s_div(
+    //     .*
+    // );
+
+    // Index 3 (inst_type=MEM): MEM
     // s_mem s_mem(
     //     .*
     // );
 
-    // Index 2 (inst_type=MUL): MUL
-    // s_mul s_mul(
-    //     .*
-    // );
-
-    // Index 3 (inst_type=DIV): DIV
-    // s_div s_div(
-    //     .*
-    // );
 
     s_writeback #(
         .BROADCAST_WIDTH(FUNCTIONAL_UNITS)
@@ -230,17 +236,17 @@ import rv32im_types::*;
         else if (rvfi_valid)
             order <= order + 64'd1;
 
-            if (!rst) begin
-        $display(
-            "rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
-            rvfi_valid,
-            rob_commit,
-            rob_empty,
-            rob.head_ptr,
-            rob.tail_ptr,
-            peek_rob_entry.done
-        );
-    end
+        // if (!rst) begin
+        //     $display(
+        //         "rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
+        //         rvfi_valid,
+        //         rob_commit,
+        //         rob_empty,
+        //         rob.head_ptr,
+        //         rob.tail_ptr,
+        //         peek_rob_entry.done
+        //     );
+        // end
     end
     
 endmodule : cpu
