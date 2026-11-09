@@ -3,6 +3,8 @@ import rv32im_types::*;
 (
     input   logic               clk,
     input   logic               rst,
+    input   logic               flush,
+    input   logic               load_stall,
 
     input   stage_reg_t         fu_stage_in,
     output  stage_reg_t         fu_stage_out,
@@ -82,7 +84,7 @@ import rv32im_types::*;
 
     always_comb begin
         fu_stage_next = fu_stage_in;
-        fu_stage_next.rd_v = aluout;
+        //fu_stage_next.rd_v = aluout;
         // only validate if both registers are valid
         fu_stage_next.valid = fu_stage_in.valid & fu_stage_in.rs1_valid & fu_stage_in.rs2_valid;
         if (fu_stage_in.br_en_to_rd_v) begin
