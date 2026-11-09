@@ -4,18 +4,17 @@ import rv32im_types::*;
     input   logic               clk,
     input   logic               rst,
 
-    input   logic   [64:0]      ififo_data_o,
+    input   logic   [63:0]      ififo_data_o,
     output  logic               ififo_pop,
     input   logic               ififo_empty,
 
-    output  stage_reg_t         id_dp_stage_reg
+    output  stage_reg_t         id_dp_instr
 );
     logic mem_wait, load_stall, flush;
-    assign mem_wait = '0;
-    assign load_stall = '0;
-    assign flush = '0;
+    assign mem_wait = 1'b0;
+    assign load_stall = 1'b0;
+    assign flush = 1'b0;
 
-    ififo_packet        inst_packet;
     logic   [31:0]      inst;
     logic   [31:0]      pc;
     assign inst         = ififo_data_o[63:32];
@@ -45,7 +44,6 @@ import rv32im_types::*;
     
     alu_m1_sel_t    alu_m1_sel;
     alu_m2_sel_t    alu_m2_sel;
-    //wb_mux_sel_t    wb_mux_sel;
     logic           br_en_to_rd_v, is_jump, is_branch;
 
     inst_type       m_inst_type;
@@ -58,7 +56,6 @@ import rv32im_types::*;
         imm         = '0;
         alu_m1_sel  = rs1_out;
         alu_m2_sel  = rs2_out;
-        wb_mux_sel  = alu_out;
         regf_we     = 1'b0;
         rs1_s       = inst[19:15];
         rs2_s       = '0;
@@ -89,7 +86,6 @@ import rv32im_types::*;
             op_b_load: begin
                 imm         = i_imm;
                 alu_m2_sel  = imm_out;
-                wb_mux_sel  = mem_out;
                 regf_we     = 1'b1;
                 m_inst_type = MEM;
             end
@@ -175,37 +171,37 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst || flush) begin
             // reset or flush instruction case
-            id_dp_stage_reg.valid       <= '0;
-        end else if (mem_wait) begin
-            // hold instruction but preserve writeback values
-            if (id_dp_stage_reg.valid && mm_wb_rd_s != '0) begin
-                if (id_dp_stage_reg.rs1_addr == mm_wb_rd_s)
-                    id_dp_stage_reg.rs1_v   <= mm_wb_rd_v;
-                if (id_dp_stage_reg.rs2_addr == mm_wb_rd_s)
-                    id_dp_stage_reg.rs2_v   <= mm_wb_rd_v;
-            end
+            id_dp_instr.valid       <= '0;
+        // end else if (mem_wait) begin
+        //     // hold instruction but preserve writeback values
+        //     if (id_dp_instr.valid && mm_wb_rd_s != '0) begin
+        //         if (id_dp_instr.rs1_addr == mm_wb_rd_s)
+        //             id_dp_instr.rs1_v   <= mm_wb_rd_v;
+        //         if (id_dp_instr.rs2_addr == mm_wb_rd_s)
+        //             id_dp_instr.rs2_v   <= mm_wb_rd_v;
+        //     end
         end else if (load_stall) begin
             // nop (bubble)
-            id_dp_stage_reg.valid       <= '0;
+            id_dp_instr.valid       <= '0;
         end else begin
-            id_dp_stage_reg.inst        <= inst;
-            id_dp_stage_reg.pc          <= pc;
-            id_dp_stage_reg.valid       <= '1;
-            id_dp_stage_reg.rs1_addr    <= rs1_s;
-            id_dp_stage_reg.rs2_addr    <= rs2_s;
-            id_dp_stage_reg.rd_addr     <= rd_s;
-            id_dp_stage_reg.imm         <= imm;
-            id_dp_stage_reg.alu_op      <= next_alu_op;
-            id_dp_stage_reg.cmp_op      <= next_cmp_op;
-            id_dp_stage_reg.alu_m1_sel  <= alu_m1_sel;
-            id_dp_stage_reg.alu_m2_sel  <= alu_m2_sel;
-            id_dp_stage_reg.br_en_to_rd_v  <= br_en_to_rd_v;
-            id_dp_stage_reg.regf_we     <= regf_we;
-            id_dp_stage_reg.opcode      <= opcode;
-            id_dp_stage_reg.funct3      <= funct3;
-            id_dp_stage_reg.i_type      <= m_inst_type;
-            id_dp_stage_reg.is_jump     <= is_jump;
-            id_dp_stage_reg.is_branch   <= is_branch;
+            id_dp_instr.inst        <= inst;
+            id_dp_instr.pc          <= pc;
+            id_dp_instr.valid       <= '1;
+            id_dp_instr.rs1_addr    <= rs1_s;
+            id_dp_instr.rs2_addr    <= rs2_s;
+            id_dp_instr.rd_addr     <= rd_s;
+            id_dp_instr.imm         <= imm;
+            id_dp_instr.alu_op      <= next_alu_op;
+            id_dp_instr.cmp_op      <= next_cmp_op;
+            id_dp_instr.alu_m1_sel  <= alu_m1_sel;
+            id_dp_instr.alu_m2_sel  <= alu_m2_sel;
+            id_dp_instr.br_en_to_rd_v  <= br_en_to_rd_v;
+            id_dp_instr.regf_we     <= regf_we;
+            id_dp_instr.opcode      <= opcode;
+            id_dp_instr.funct3      <= funct3;
+            id_dp_instr.i_type      <= m_inst_type;
+            id_dp_instr.is_jump     <= is_jump;
+            id_dp_instr.is_branch   <= is_branch;
         end
     end
 

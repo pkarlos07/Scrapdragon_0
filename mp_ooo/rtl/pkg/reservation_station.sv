@@ -9,19 +9,19 @@ import rv32im_types::*;
     input   logic               clk,
     input   logic               rst,
 
-    input   stage_reg_t     data_i,
-    output  stage_reg_t     data_o
+    input   stage_reg_t         data_i,
+    output  stage_reg_t         data_o,
 
-    input   logic                   push,   // adds to the queue
-    input   logic                   pop,    // pops from the queue
+    input   logic               push,   // adds to the queue
+    input   logic               pop,    // pops from the queue
 
-    output  logic                   full,   // writes do nothing unless a read is concurrent
-    output  logic                   empty,  // reads do nothing unless a write is concurrent
+    output  logic               full,   // writes do nothing unless a read is concurrent
+    output  logic               empty,  // reads do nothing unless a write is concurrent
 
-    input   logic [31:0]    forwarding_broadcast_data [BROADCAST_WIDTH],
-    input   logic [5:0]     forwarding_broadcast_addr [BROADCAST_WIDTH],
+    input   logic   [31:0]      forwarding_broadcast_data [BROADCAST_WIDTH],
+    input   logic   [4:0]       forwarding_broadcast_addr [BROADCAST_WIDTH]
 );
-    logic stage_reg_t   queue   [DEPTH];
+    stage_reg_t   queue   [DEPTH];
 
     logic [DEPTH_LOG2-1:0] next_wr;
     logic [DEPTH_LOG2-1:0] next_re;
@@ -39,8 +39,6 @@ import rv32im_types::*;
             for (integer i = 0; i < DEPTH; i++) begin
                 queue[i]    <= '0;
             end
-            full            <= '0;
-            empty           <= 1'b1;
         end else begin
             //data_o <= (push && empty) ? data_i : queue[next_re];
             if (push && pop) begin // if we are reading and writing (always valid)
@@ -52,19 +50,9 @@ import rv32im_types::*;
             end else if (pop && !empty) begin // if this is a valid read
                 //data_o          <= queue[next_re_pop];
                 queue[next_re_pop] <= '0;
-                if (next_re_pop == next_wr) begin
-                    // if we are about to get pointer collision, mark for no reads until a write
-                    empty       <= 1'b1;
-                end
-                full            <= '0; // never full after a read
                 next_re         <= next_re_pop;
             end else if (push && !full) begin // if this is a valid write
                 queue[next_wr]  <= data_i;
-                if (next_wr_push == next_re) begin 
-                    // if we are about to get pointer collision, mark for no writes until a read
-                    full        <= 1'b1;
-                end
-                empty           <= '0; // never empty after a write
                 next_wr         <= next_wr_push;
             end
 
@@ -88,12 +76,15 @@ import rv32im_types::*;
     // COMBINATIONALLY OUTPUT THE FIRST VALID INSTRUCTION
     always_comb begin
         data_o = queue[0];
-        for (integer j=(DEPTH-1); j>=0; j++) begin
+        for (integer j = (DEPTH-1); j >= 0; j--) begin
             // since unallocated entries are set to all 0s, we can assert the valid bit without comparing pointers
             if (queue[j].rs1_valid && queue[j].rs2_valid) begin
                 data_o = queue[j];
             end
         end
     end
+
+    assign full = (next_wr_push == next_re);
+    assign empty = (next_re_pop == next_wr);
 
 endmodule : reservation_station

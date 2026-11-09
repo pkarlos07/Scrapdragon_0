@@ -31,7 +31,7 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst) begin
             for (integer i = 0; i < 32; i++) begin
-                data[i] <= (raaft_entry)'0;
+                data[i] <= '0;
             end
         end else begin
             if (raaft_cm_we && (cm_rd_addr != 5'd0)) begin
@@ -46,11 +46,12 @@ import rv32im_types::*;
         end
     end
 
-    // 
     always_comb begin
         if (rst) begin
             rs1_paddr = 'x;
+            rs1_valid = '0;
             rs2_paddr = 'x;
+            rs2_valid = '0;
         end else begin
             rs1_paddr = data[rs1_addr].paddr;
             rs1_valid = (data[rs1_addr].valid);

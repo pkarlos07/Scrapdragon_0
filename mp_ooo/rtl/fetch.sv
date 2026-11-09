@@ -4,9 +4,17 @@ import rv32im_types::*;
     input   logic               clk,
     input   logic               rst,
 
-    output  logic   [31:0]      ififo_data_i,
+    output  logic   [63:0]      ififo_data_i,
     output  logic               ififo_push,
-    input   logic               ififo_full
+    input   logic               ififo_full,
+
+    output  logic   [31:0]      dram_addr,
+    output  logic               dram_read,
+    input   logic               dram_ready,
+
+    input   logic   [31:0]      dram_raddr,
+    input   logic   [63:0]      dram_rdata,
+    input   logic               dram_rvalid
 ); 
 
     logic   [31:0]      ufp_rdata;
@@ -27,8 +35,9 @@ import rv32im_types::*;
     logic   [63:0]  inst_packet;
     assign fetch        = ufp_resp;
     assign inst_packet  = {ufp_rdata, pc};
-    assign fifo_data_i  = instr_packet;
-    assign fifo_push    = !rst && ufp_resp && !discard && !fifo_full;
+
+    assign ififo_push   = (!rst && ufp_resp && !discard && !ififo_full);
+    assign ififo_data_i = inst_packet;
 
 
     // static

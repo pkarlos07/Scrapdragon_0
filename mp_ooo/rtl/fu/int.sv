@@ -5,8 +5,16 @@ import rv32im_types::*;
     input   logic               rst,
 
     input   stage_reg_t         fu_stage_in,
-    output  stage_reg_t         fu_stage_out
+    output  stage_reg_t         fu_stage_out,
+
+    output  logic               fu_ready,
+    output  logic   [31:0]      forwarding_broadcast_data,
+    output  logic   [4:0]       forwarding_broadcast_addr
 ); 
+    // all combinational logic so always ready
+    assign fu_ready = '1;
+    assign forwarding_broadcast_addr = fu_stage_in.rd_addr;
+    assign forwarding_broadcast_data = fu_stage_next.rd_v;
 
     stage_reg_t fu_stage_next;
 
@@ -27,6 +35,10 @@ import rv32im_types::*;
 
     logic br_en;
 
+    logic flush, load_stall;
+    assign flush = '0;
+    assign load_stall = '0;
+
     always_comb begin
         unique case (fu_stage_in.cmp_op)
             branch_f3_beq : br_en = (au == bu);
@@ -44,7 +56,7 @@ import rv32im_types::*;
             pc_out  : a = fu_stage_in.pc;
             default : a = rs1_v;
         endcase
-        unique case (ex_i.alu_m2_sel)
+        unique case (fu_stage_in.alu_m2_sel)
             imm_out     : b = fu_stage_in.imm;
             default     : b = rs2_v;
         endcase
@@ -55,7 +67,7 @@ import rv32im_types::*;
     assign bu = unsigned'(b);
 
     always_comb begin // aluout
-        unique case (ex_i.aluop)
+        unique case (fu_stage_in.alu_op)
             alu_op_add: aluout = au +   bu;
             alu_op_sll: aluout = au <<  bu[4:0];
             alu_op_sra: aluout = unsigned'(as >>> bu[4:0]);
@@ -70,7 +82,7 @@ import rv32im_types::*;
 
     always_comb begin
         fu_stage_next = fu_stage_in;
-        fu_stage_next.alu_out = aluout;
+        fu_stage_next.rd_v = aluout;
         // only validate if both registers are valid
         fu_stage_next.valid = fu_stage_in.valid & fu_stage_in.rs1_valid & fu_stage_in.rs2_valid;
         if (fu_stage_in.br_en_to_rd_v) begin

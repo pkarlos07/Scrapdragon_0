@@ -153,6 +153,34 @@ package rv32im_types;
 
         } instr_t;
 
+    typedef enum logic [1:0] {
+        INT     =   2'b00,
+        MEM     =   2'b01,
+        MUL     =   2'b10,
+        DIV     =   2'b11
+    } inst_type;
+
+    typedef struct packed {
+        logic                       valid;
+        logic   [(PRF_BITS-1):0]    aaddr;
+        logic   [(PRF_BITS-1):0]    paddr;
+    } raaft_entry; // fun name for rat + arf
+
+    typedef struct packed {
+        logic               valid;
+        logic   [31:0]      value;
+    } prf_entry;
+
+    typedef struct packed {
+        logic                       valid;
+        logic                       done;
+        inst_type                   i_type;           
+        logic   [4:0]               rd_aaddr;
+        logic   [(PRF_BITS-1):0]    rd_paddr;
+        logic                       br_pred;
+        logic                       br_result;
+    } rob_entry;
+
     typedef struct packed {
         // From CPU
         logic   [31:0]      inst;
@@ -208,33 +236,5 @@ package rv32im_types;
         inst_type                   i_type;
 
     } stage_reg_t;
-
-    typedef struct packed {
-        logic                       valid;
-        logic   [(PRF_BITS-1):0]    aaddr;
-        logic   [(PRF_BITS-1):0]    paddr;
-    } raaft_entry; // fun name for rat + arf
-
-    typedef struct packed {
-        logic               valid;
-        logic   [31:0]      value;
-    } prf_entry;
-
-    typedef struct packed {
-        logic                       valid;
-        logic                       done;
-        inst_type                   i_type;           
-        logic   [4:0]               rd_aaddr;
-        logic   [(PRF_BITS-1):0]    rd_paddr;
-        logic                       br_pred;
-        logic                       br_result;
-    } rob_entry;
-
-    typedef enum logic [1:0] {
-        INT     =   3'b00,
-        MEM     =   3'b01,
-        MUL     =   3'b10,
-        DIV     =   3'b11
-    } inst_type;
 
 endpackage

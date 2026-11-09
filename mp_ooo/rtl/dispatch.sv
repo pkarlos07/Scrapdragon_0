@@ -2,76 +2,108 @@ module s_dispatch
 import rv32im_types::*;
 #(
     parameter BROADCAST_WIDTH = 4,
+    parameter ROB_SIZE = 64,
+    parameter ROB_BITS = $clog2(ROB_SIZE),
     parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
 )
 (
-    input                               clk,
-    input                               reset,
+    input   logic                       clk,
+    input   logic                       rst,
 
-    input   stage_reg_t                 id_dp_stage_reg,
+    input   stage_reg_t                 id_dp_instr,
     output  stage_reg_t                 dp_is_instr [FUNCTIONAL_UNITS],
     output  logic                       dp_is_valid [FUNCTIONAL_UNITS],
     input   logic                       is_dp_full  [FUNCTIONAL_UNITS],
 
-    // raaft portss
+    // raaft ports
     input   logic   [(PRF_BITS-1):0]    raaft_rs1_paddr, raaft_rs2_paddr,
     input   logic                       raaft_rs1_valid, raaft_rs2_valid,
 
     output  logic   [4:0]               raaft_dp_rd_addr,
     output  logic   [(PRF_BITS-1):0]    raaft_new_paddr,
     output  logic   [4:0]               raaft_rs1_addr, raaft_rs2_addr,
+    output  logic                       raaft_dp_we,
 
     // prf ports
-    input   logic   [(BITS-1):0]        prf_new_paddr,
-    input   logic   [31:0]              prf_rs1_v, prf_rs2_v
+    input   logic   [(PRF_BITS-1):0]    prf_new_paddr,
+    input   logic   [31:0]              prf_rs1_v, prf_rs2_v,
 
     output  logic                       prf_alloc,
-    output  logic   [(BITS-1):0]        prf_rs1_s, prf_rs2_s,
+    output  logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s,
+
+    // rob ports
+    input   logic                       rob_full,
+    output  rob_entry                   dp_rob_entry,
+    output  logic                       rob_create_entry,
+    input   logic   [(ROB_BITS-1):0]    rob_idx
 );
 
     inst_type   i_type;
-    assign i_type = id_dp_stage_reg.i_type;
+    assign i_type = id_dp_instr.i_type;
 
     always_comb begin
-        if (id_dp_stage_reg.valid) begin
+        if (rst || !id_dp_instr.valid) begin
+            prf_alloc           = '0;
+            prf_rs1_s           = 'x;
+            prf_rs2_s           = 'x;
+            raaft_rs1_addr      = 'x;
+            raaft_rs2_addr      = 'x;
+            raaft_new_paddr     = 'x;
+            raaft_dp_rd_addr    = 'x;
+            raaft_dp_we         = '0;
+        end else begin
             // prf inputs
             // get new prf entry (for rd)
             prf_alloc           = '1;
             // get reg values (for rs1/rs2)
-            prf_rs1_s           = raaft_rs1_addr;
-            prf_rs2_s           = raaft_rs2_addr;
+            prf_rs1_s           = raaft_rs1_paddr;
+            prf_rs2_s           = raaft_rs2_paddr;
 
             // raaft inputs
             // get physical address (for rs1/rs2)
-            raaft_rs1_addr      = id_dp_stage_reg.rs1_addr;
-            raaft_rs2_addr      = id_dp_stage_reg.rs2_addr;
+            raaft_rs1_addr      = id_dp_instr.rs1_addr;
+            raaft_rs2_addr      = id_dp_instr.rs2_addr;
             // store new prf entry in raaft (for rd)
+            raaft_dp_we         = '1;
             raaft_new_paddr     = prf_new_paddr;
-            raaft_dp_rd_addr    = id_dp_stage_reg.rd_addr;
+            raaft_dp_rd_addr    = id_dp_instr.rd_addr;
         end
     end
 
     // make rob entry
-    // always_comb begin
-
-    // end
+    always_comb begin
+        if (rst || !id_dp_instr.valid || rob_full) begin
+            dp_rob_entry = '0;
+            rob_create_entry = '0;
+        end else begin
+        // rob entry = valid, done, i_type, rd_addr, rd_paddr, br_pred, br_taken
+            dp_rob_entry.valid      = id_dp_instr.valid;
+            dp_rob_entry.done       = '0;
+            dp_rob_entry.i_type     = i_type;
+            dp_rob_entry.rd_aaddr   = id_dp_instr.rd_addr; 
+            dp_rob_entry.rd_paddr   = prf_new_paddr;
+            dp_rob_entry.br_pred    = '0; 
+            dp_rob_entry.br_result  = '0;
+            rob_create_entry        = '1;
+        end
+    end
 
     always_ff @(posedge clk) begin
         if (rst) begin
             dp_is_instr[i_type]         <= '0;
-            dp_is_valid[i_type]         <= '1;
-        end else begin
-            dp_is_stage_reg                 <= id_dp_stage_reg;
-            dp_is_valid[i_type]             <= id_dp_stage_reg.valid;
+            dp_is_valid[i_type]         <= '0;
+        end else if (!is_dp_full[i_type]) begin
+            dp_is_instr[i_type]             <= id_dp_instr;
+            dp_is_valid[i_type]             <= id_dp_instr.valid;
 
             dp_is_instr[i_type].rs1_v       <= prf_rs1_v;
             dp_is_instr[i_type].rs2_v       <= prf_rs2_v;
-            dp_is_instr[i_type].rs1_valid   <= '1;
-            dp_is_instr[i_type].rs2_valid   <= '1;
+            dp_is_instr[i_type].rs1_valid   <= raaft_rs1_valid;
+            dp_is_instr[i_type].rs2_valid   <= raaft_rs2_valid;
             dp_is_instr[i_type].rs1_rdy     <= '1;
             dp_is_instr[i_type].rs2_rdy     <= '1;
             dp_is_instr[i_type].rd_paddr    <= prf_new_paddr;
-            dp_is_instr[i_type].rob_addr    <= '0; // CHANGE ME
+            dp_is_instr[i_type].rob_addr    <= rob_idx; 
         end
     end
 

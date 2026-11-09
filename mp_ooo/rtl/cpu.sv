@@ -16,13 +16,15 @@ import rv32im_types::*;
 
 );   
 
-    parameter RESERVATION_DEPTH=8;
-    parameter FUNCTIONAL_UNITS=4;
-    parameter PRF_WPORTS=4;
+    parameter RESERVATION_DEPTH = 8;
+    parameter FUNCTIONAL_UNITS = 1;  // CHANGE ME WHEN MORE ARE IMPLEMENTED
+    parameter PRF_WPORTS = FUNCTIONAL_UNITS;
+    parameter ROB_SIZE = 64;
+    parameter ROB_BITS = $clog2(ROB_SIZE);
 
     // ififo ports
-    logic   [31:0]              ififo_data_i;
-    logic   [31:0]              ififo_data_o;
+    logic   [63:0]              ififo_data_i;
+    logic   [63:0]              ififo_data_o;
     logic                       ififo_push;
     logic                       ififo_pop;
     logic                       ififo_full;
@@ -50,10 +52,46 @@ import rv32im_types::*;
     logic   [4:0]               raaft_cm_rd_addr;
     logic   [(PRF_BITS-1):0]    raaft_new_aaddr;
 
+    // rob ports
+    logic           rob_commit;
+    logic           rob_create_entry;
+    rob_entry       dp_rob_entry;
+    rob_entry       cm_rob_entry;
+    rob_entry       peek_rob_entry;
+    logic   [(ROB_BITS-1):0]    rob_idx;
+    logic           rob_full;
+    logic           rob_empty;
+    
+    // decode ports
+    stage_reg_t     id_dp_instr;
+
+    // dispatch ports
+    logic           is_dp_full                  [FUNCTIONAL_UNITS];
+    logic           dp_is_valid                 [FUNCTIONAL_UNITS];
+    stage_reg_t     dp_is_instr                 [FUNCTIONAL_UNITS];
+
+    // issue ports
+    logic   [31:0]  forwarding_broadcast_data   [FUNCTIONAL_UNITS];
+    logic   [4:0]   forwarding_broadcast_addr   [FUNCTIONAL_UNITS];
+    stage_reg_t     is_fu_instr                 [FUNCTIONAL_UNITS];
+    logic           fu_ready                    [FUNCTIONAL_UNITS];
+
+    // functional unit ports
+    stage_reg_t     fu_wb_instr                 [FUNCTIONAL_UNITS];
+
+    // writeback ports
+    stage_reg_t     wb_cm_instr                 [FUNCTIONAL_UNITS];
+
     assign dram_write = '0;
     assign dram_wdata = 'x;
 
-    fifo  #(
+    // --- CPU Modules ---
+
+    // External data structures
+    // caches, tables, fifos
+
+    // instruction cache
+    fifo #(
         .WIDTH(64),
         .DEPTH(8)
     ) ififo (
@@ -66,22 +104,26 @@ import rv32im_types::*;
         .empty(ififo_empty)
     );
 
+    // physical register file
     prf #(
-        .SIZE(PRF_BITS),
+        .SIZE(PRF_SIZE),
         .WPORTS(PRF_WPORTS)
     ) prf (
         .*,
-        .alloc(prf_alloc),
-        .dealloc(prf_dealloc),
-        .rd_v(prf_rd_v),
         .rs1_s(prf_rs1_s),
         .rs2_s(prf_rs2_s),
-        .old_paddr(prf_old_paddr),
-        .new_paddr(prf_new_paddr),
         .rs1_v(prf_rs1_v),
-        .rs2_v(prf_rs2_v)
+        .rs2_v(prf_rs2_v),
+        .prf_wmask(prf_wmask),
+        .rd_s(prf_rd_s),
+        .rd_v(prf_rd_v),
+        .alloc(prf_alloc),
+        .new_paddr(prf_new_paddr),
+        .dealloc(prf_dealloc),
+        .old_paddr(prf_old_paddr)
     );
 
+    // register aliasing architectural file table (or something idk)
     raaft raaft(
         .*,
         .dp_rd_addr(raaft_dp_rd_addr),
@@ -96,7 +138,14 @@ import rv32im_types::*;
         .new_aaddr(raaft_new_aaddr)
     );
 
+    // re-order buffer
+    rob #(
+        .ROB_SIZE(64)
+    ) rob (
+        .*
+    );
 
+    // Pipeline Stages
     
     s_fetch s_fetch(
         .*
@@ -106,33 +155,55 @@ import rv32im_types::*;
         .*
     );
 
-    logic [31:0]    forwarding_broadcast_data   [FUNCTIONAL_UNITS];
-    logic [5:0]     forwarding_broadcast_addr   [FUNCTIONAL_UNITS];
-    logic           is_dp_full                  [FUNCTIONAL_UNITS];
-    logic           dp_is_valid                 [FUNCTIONAL_UNITS];
-    stage_reg_t     dp_is_valid                 [FUNCTIONAL_UNITS];
-    s_dispatch #(.BROADCAST_WIDTH(FUNCTIONAL_UNITS)) s_dispatch(
+    s_dispatch #(
+        .BROADCAST_WIDTH(FUNCTIONAL_UNITS),
+        .ROB_BITS(ROB_BITS)
+    ) s_dispatch(
         .*
     );
 
-    stage_reg_t     fu_stage                    [FUNCTIONAL_UNITS];
-    logic           fu_ready                    [FUNCTIONAL_UNITS];
-    s_issue #(.BROADCAST_WIDTH(FUNCTIONAL_UNITS), .DEPTH(RESERVATION_DEPTH)) s_issue(
+    s_issue #(
+        .BROADCAST_WIDTH(FUNCTIONAL_UNITS),
+        .DEPTH(RESERVATION_DEPTH)
+    ) s_issue(
         .*
     );
-    
-    // FUNCTIONAL UNITS
-    
+
+    // Functional Units
+        
     // Index 0 (inst_type=INT): INT/BR
+    s_int s_int(
+        .*,
+        .fu_stage_in(is_fu_instr[0]),
+        .fu_stage_out(fu_wb_instr[0]),
+        .forwarding_broadcast_data(forwarding_broadcast_data[0]),
+        .forwarding_broadcast_addr(forwarding_broadcast_addr[0]),
+        .fu_ready(fu_ready[0])
+    );
 
     // Index 1 (inst_type=MEM): MEM
+    // s_mem s_mem(
+    //     .*
+    // );
 
     // Index 2 (inst_type=MUL): MUL
+    // s_mul s_mul(
+    //     .*
+    // );
 
     // Index 3 (inst_type=DIV): DIV
+    // s_div s_div(
+    //     .*
+    // );
 
-    // WRITEBACK STAGE HERE
+    s_writeback #(
+        .BROADCAST_WIDTH(FUNCTIONAL_UNITS)
+    ) s_writeback(
+        .*
+    );
 
-    // COMMIT STAGE HERE
+    s_commit s_commit(
+        .*
+    );
     
 endmodule : cpu

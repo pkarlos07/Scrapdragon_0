@@ -1,9 +1,9 @@
 module prf
 import rv32im_types::*;
 #(
-    parameter SIZE = 64,
-    parameter BITS = $clog2(SIZE)
-    parameter WPORTS = 4,
+    parameter SIZE = PRF_SIZE,
+    parameter BITS = PRF_BITS,
+    parameter WPORTS = 4
 )
 (
     input   logic           clk,
@@ -15,14 +15,14 @@ import rv32im_types::*;
 
     // write ports
     input   logic   [(WPORTS-1):0]  prf_wmask,
-    input   logic   [31:0]          rd_v    [WPORTS],
     input   logic   [(BITS-1):0]    rd_s    [WPORTS],
+    input   logic   [31:0]          rd_v    [WPORTS],
     
     // alloc/dealloc ports
     input   logic                   alloc,
     output  logic   [(BITS-1):0]    new_paddr,
     input   logic                   dealloc,
-    input   logic   [(BITS-1):0]    old_paddr,
+    input   logic   [(BITS-1):0]    old_paddr
 );
 
     prf_entry               data [SIZE];
@@ -34,8 +34,8 @@ import rv32im_types::*;
     // write logic
     always_ff @(posedge clk) begin
         if (rst) begin
-            for (integer i = 0; i < 32; i++) begin
-                data[i] <= (prf_entry)'0;
+            for (integer i = 0; i < SIZE; i++) begin
+                data[i] <= '0;
             end
         end else begin
             for (integer i = 0; i < WPORTS; i++) begin
@@ -51,7 +51,7 @@ import rv32im_types::*;
     always_comb begin
         new_paddr = '0;
         if (alloc && !full) begin
-            for (unsigned integer i = 0; i < SIZE; i++) begin
+            for (integer i = 0; i < SIZE; i++) begin
                 if (used_bitmap[i] == '0) begin
                     new_paddr = BITS'(i);
                 end
@@ -77,8 +77,8 @@ import rv32im_types::*;
             rs1_v = 'x;
             rs2_v = 'x;
         end else begin
-            rs1_v = (rs1_s != BITS'd0) ? rs1 : '0;
-            rs2_v = (rs2_s != BITS'd0) ? rs2 : '0;
+            rs1_v = (rs1_s != '0) ? rs1 : '0;
+            rs2_v = (rs2_s != '0) ? rs2 : '0;
         end
     end
 

@@ -10,7 +10,7 @@ import rv32im_types::*;
 
     output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_wmask,
     output  logic   [31:0]                      prf_rd_v    [FUNCTIONAL_UNITS],
-    output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_rd_s    [FUNCTIONAL_UNITS],
+    output  logic   [(PRF_BITS-1):0]            prf_rd_s    [FUNCTIONAL_UNITS],
 
     input   stage_reg_t         fu_wb_instr                 [FUNCTIONAL_UNITS],
 
@@ -20,9 +20,12 @@ import rv32im_types::*;
     // broadcast/forwarding?
 
     always_comb begin
-        prf_wmask = '0;
-        for (unsigned integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
-            if (fu_wb_instr[i].valid) begin
+        for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
+            if (rst || !fu_wb_instr[i].valid) begin
+                prf_rd_v[i]     = 'x;
+                prf_rd_s[i]     = '0;
+                prf_wmask[i]    = '0;
+            end else begin
                 prf_rd_v[i]     = fu_wb_instr[i].rd_v;
                 prf_rd_s[i]     = fu_wb_instr[i].rd_paddr;
                 prf_wmask[i]    = 1'b1;

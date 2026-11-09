@@ -6,20 +6,20 @@ import rv32im_types::*;
     parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
 )
 (
-    input                   clk,
-    input                   reset,
+    input   logic           clk,
+    input   logic           rst,
 
     input   logic [31:0]    forwarding_broadcast_data [BROADCAST_WIDTH],
-    input   logic [5:0]     forwarding_broadcast_addr [BROADCAST_WIDTH],
+    input   logic [4:0]     forwarding_broadcast_addr [BROADCAST_WIDTH],
 
     // we need to take inputs from decode and send some messages back
     input   stage_reg_t     dp_is_instr [FUNCTIONAL_UNITS],
-    input                   dp_is_valid [FUNCTIONAL_UNITS],
-    output                  is_dp_full  [FUNCTIONAL_UNITS],
+    input   logic           dp_is_valid [FUNCTIONAL_UNITS],
+    output  logic           is_dp_full  [FUNCTIONAL_UNITS],
 
 
-    // fu_stage goes to the functional unit, 
-    output  stage_reg_t     fu_stage    [FUNCTIONAL_UNITS],
+    // is_fu_instr goes to the functional unit, 
+    output  stage_reg_t     is_fu_instr [FUNCTIONAL_UNITS],
     input   logic           fu_ready    [FUNCTIONAL_UNITS]
 );
 
@@ -31,8 +31,10 @@ import rv32im_types::*;
     stage_reg_t     in_rstation     [FUNCTIONAL_UNITS];
     stage_reg_t     out_rstation    [FUNCTIONAL_UNITS];
 
-    generate for (genvar i = 0; i < NUM_WAYS; i++) begin : arrays
-        reservation_station rstation (
+    generate for (genvar i = 0; i < FUNCTIONAL_UNITS; i++) begin : arrays
+        reservation_station #(
+            .BROADCAST_WIDTH(BROADCAST_WIDTH)
+        ) rstation (
             .clk        (clk),
             .rst        (rst),
             .data_i     (in_rstation[i]),
@@ -43,16 +45,16 @@ import rv32im_types::*;
             .empty      (empty[i]),
             .forwarding_broadcast_data  (forwarding_broadcast_data),
             .forwarding_broadcast_addr  (forwarding_broadcast_addr)
-        )
+        );
     end endgenerate
     
     always_comb begin
-        for (integer i=0; i<FUNCTIONAL_UNITS; i++) begin
-            fu_stage[i] = out_rstation[i];
-            pop[i] = fu_ready[i];
-            is_dp_full[i] = full[i];
-            push[i] = dp_is_valid[i];
-            in_rstation[i] = dp_is_instr[i];
+        for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
+            is_fu_instr[i]  = out_rstation[i];
+            pop[i]          = fu_ready[i];
+            is_dp_full[i]   = full[i];
+            push[i]         = dp_is_valid[i];
+            in_rstation[i]  = dp_is_instr[i];
         end
     end
 

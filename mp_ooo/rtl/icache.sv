@@ -3,7 +3,8 @@ import rv32im_types::*;
 #(
     parameter NUM_WAYS      = 4,
     parameter WAY_BITS      = $clog2(NUM_WAYS)
-) (
+)
+(
     input   logic               clk,
     input   logic               rst,
 
