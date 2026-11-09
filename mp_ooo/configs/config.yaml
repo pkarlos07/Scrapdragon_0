@@ -42,7 +42,7 @@ top_tb:
     builder: cpu
     commit_log_frequency: 200
     rvfi_enabled: true
-    rvfi_channels: 1
+    rvfi_channels: 4
     binary_compilation_enabled: true
     sram_compilation_enabled: true
 

@@ -10,7 +10,7 @@ import rv32im_types::*;
     input   logic           rst,
 
     input   logic [31:0]    forwarding_broadcast_data [BROADCAST_WIDTH],
-    input   logic [4:0]     forwarding_broadcast_addr [BROADCAST_WIDTH],
+    input   logic [(PRF_BITS-1):0]     forwarding_broadcast_addr [BROADCAST_WIDTH],
 
     // we need to take inputs from decode and send some messages back
     input   stage_reg_t     dp_is_instr [FUNCTIONAL_UNITS],
@@ -52,7 +52,10 @@ import rv32im_types::*;
     always_comb begin
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
             is_fu_instr[i]  = out_rstation[i];
-            pop[i]          = !rst && fu_ready[i] && out_rstation[i].valid;
+            pop[i]          = !rst  && fu_ready[i] 
+                                    && out_rstation[i].valid
+                                    && out_rstation[i].rs1_valid
+                                    && out_rstation[i].rs2_valid;
             is_dp_full[i]   = full[i];
             push[i]         = dp_is_valid[i];
             in_rstation[i]  = dp_is_instr[i];

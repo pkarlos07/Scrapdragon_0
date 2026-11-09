@@ -8,9 +8,7 @@ import rv32im_types::*;
     input   stage_reg_t         fu_stage_in,
     output  stage_reg_t         fu_stage_out,
 
-    output  logic               fu_ready,
-    output  logic   [31:0]      forwarding_broadcast_data,
-    output  logic   [4:0]       forwarding_broadcast_addr
+    output  logic               fu_ready
 );
 
     parameter a_width = 32;
@@ -105,6 +103,7 @@ import rv32im_types::*;
 
 
     always_ff @(posedge clk) begin
+        fu_ready <= '1;
         if (rst || flush) begin
             // reset or flush instruction case
             for (integer i = 0; i < stages; i++) begin

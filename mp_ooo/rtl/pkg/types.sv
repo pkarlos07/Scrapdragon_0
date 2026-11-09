@@ -248,9 +248,11 @@ package rv32im_types;
 
         // From Dispatch
         logic   [31:0]              rs1_v;
+        logic   [(PRF_BITS-1):0]    rs1_paddr;
         logic                       rs1_valid;
         logic                       rs1_rdy;
         logic   [31:0]              rs2_v;
+        logic   [(PRF_BITS-1):0]    rs2_paddr;
         logic                       rs2_valid;
         logic                       rs2_rdy;
         logic   [(PRF_BITS-1):0]    rd_paddr;

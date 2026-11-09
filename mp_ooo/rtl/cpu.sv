@@ -16,8 +16,9 @@ import rv32im_types::*;
 );
 
     parameter RESERVATION_DEPTH = 8;
-    parameter FUNCTIONAL_UNITS = 2;  // CHANGE ME WHEN MORE ARE IMPLEMENTED
+    parameter FUNCTIONAL_UNITS = 4;
     parameter PRF_WPORTS = FUNCTIONAL_UNITS;
+    parameter COMMIT_WIDTH = 4;
 
     // ififo ports
     logic   [63:0]              ififo_data_i;
@@ -73,7 +74,7 @@ import rv32im_types::*;
 
     // issue ports
     logic   [31:0]  forwarding_broadcast_data   [FUNCTIONAL_UNITS];
-    logic   [4:0]   forwarding_broadcast_addr   [FUNCTIONAL_UNITS];
+    logic   [(PRF_BITS-1):0]   forwarding_broadcast_addr   [FUNCTIONAL_UNITS];
     stage_reg_t     is_fu_instr                 [FUNCTIONAL_UNITS];
     logic           fu_ready                    [FUNCTIONAL_UNITS];
 
@@ -184,31 +185,32 @@ import rv32im_types::*;
         .*,
         .fu_stage_in(is_fu_instr[0]),
         .fu_stage_out(fu_wb_instr[0]),
-        .forwarding_broadcast_data(forwarding_broadcast_data[0]),
-        .forwarding_broadcast_addr(forwarding_broadcast_addr[0]),
         .fu_ready(fu_ready[0])
     );
 
-    // Index 1 (inst_type=MUL): MUL
-    s_mul s_mul(
+    // Index 1 (inst_type=MEM): MEM
+    s_mem s_mem(
         .*,
         .fu_stage_in(is_fu_instr[1]),
         .fu_stage_out(fu_wb_instr[1]),
-        .forwarding_broadcast_data(forwarding_broadcast_data[1]),
-        .forwarding_broadcast_addr(forwarding_broadcast_addr[1]),
         .fu_ready(fu_ready[1])
     );
 
-    // Index 2 (inst_type=DIV): DIV
-    // s_div s_div(
-    //     .*
-    // );
+    // Index 2 (inst_type=MUL): MUL
+    s_mul s_mul(
+        .*,
+        .fu_stage_in(is_fu_instr[2]),
+        .fu_stage_out(fu_wb_instr[2]),
+        .fu_ready(fu_ready[2])
+    );
 
-    // Index 3 (inst_type=MEM): MEM
-    // s_mem s_mem(
-    //     .*
-    // );
-
+    // Index 3 (inst_type=DIV): DIV
+    s_div s_div(
+        .*,
+        .fu_stage_in(is_fu_instr[3]),
+        .fu_stage_out(fu_wb_instr[3]),
+        .fu_ready(fu_ready[3])
+    );
 
     s_writeback #(
         .BROADCAST_WIDTH(FUNCTIONAL_UNITS)
@@ -223,9 +225,9 @@ import rv32im_types::*;
 
 
     // rvfi order/valid signals
-    rvfi_t rvfi;
-    logic rvfi_valid;
-    logic [63:0] order;
+    rvfi_t rvfi[COMMIT_WIDTH];
+    logic rvfi_valid[COMMIT_WIDTH];
+    logic [63:0] order[COMMIT_WIDTH];
 
     assign rvfi_valid = !rst && !rob_empty && rob_commit;
     assign rvfi       = rvfi_valid ? cm_rob_entry.rvfi_data : '0;
@@ -233,20 +235,25 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst)
             order <= 64'd0;
-        else if (rvfi_valid)
+        else if (rvfi_valid) begin
             order <= order + 64'd1;
 
-        // if (!rst) begin
-        //     $display(
-        //         "rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
-        //         rvfi_valid,
-        //         rob_commit,
-        //         rob_empty,
-        //         rob.head_ptr,
-        //         rob.tail_ptr,
-        //         peek_rob_entry.done
-        //     );
-        // end
+            if (!rst) begin
+                // $display(
+                //     "rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
+                //     rvfi_valid,
+                //     rob_commit,
+                //     rob_empty,
+                //     rob.head_ptr,
+                //     rob.tail_ptr,
+                //     peek_rob_entry.done
+                // );
+                // $display(
+                //     "iaddr=%h aaddr=%d paddr=%d avalue=%d",
+                //     instr
+                // );
+            end
+        end
     end
     
 endmodule : cpu

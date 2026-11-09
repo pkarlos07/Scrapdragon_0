@@ -11,6 +11,8 @@ import rv32im_types::*;
     output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_wmask,
     output  logic   [31:0]                      prf_rd_v    [FUNCTIONAL_UNITS],
     output  logic   [(PRF_BITS-1):0]            prf_rd_s    [FUNCTIONAL_UNITS],
+    output  logic   [31:0]                      forwarding_broadcast_data    [FUNCTIONAL_UNITS],
+    output  logic   [(PRF_BITS-1):0]            forwarding_broadcast_addr    [FUNCTIONAL_UNITS],
 
     output  logic   [(ROB_BITS-1):0]            wb_rob_idx  [FUNCTIONAL_UNITS], // For setting ROB to done
     output  logic                               wb_rob_done [FUNCTIONAL_UNITS],
@@ -20,7 +22,12 @@ import rv32im_types::*;
     output  rvfi_t              wb_rvfi                     [FUNCTIONAL_UNITS]
 );
 
-    // broadcast/forwarding?
+    // broadcast/forwarding:
+    //      prf_rd_v[0] goes to forwarding_broadcast_data[0], etc
+    always_comb begin
+        forwarding_broadcast_addr = prf_rd_s;
+        forwarding_broadcast_data = prf_rd_v;
+    end
 
     //rob... bor... evil.. shaman... Im Healing...
     // set rob to done

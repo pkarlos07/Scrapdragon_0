@@ -9,10 +9,10 @@ import rv32im_types::*;
     input   stage_reg_t         fu_stage_in,
     output  stage_reg_t         fu_stage_out,
 
-    output  logic               fu_ready,
-    output  logic   [31:0]      forwarding_broadcast_data,
-    output  logic   [4:0]       forwarding_broadcast_addr
+    output  logic               fu_ready
 ); 
+    // all combinational logic so always ready
+    assign fu_ready = '1;
 
     stage_reg_t fu_stage_next;
 

@@ -96,7 +96,9 @@ import rv32im_types::*;
             dp_is_valid[i_type]             <= id_dp_instr.valid;
 
             dp_is_instr[i_type].rs1_v       <= prf_rs1_v;
+            dp_is_instr[i_type].rs1_paddr   <= raaft_rs1_paddr;
             dp_is_instr[i_type].rs2_v       <= prf_rs2_v;
+            dp_is_instr[i_type].rs2_paddr   <= raaft_rs2_paddr;
             dp_is_instr[i_type].rs1_valid   <= raaft_rs1_valid;
             dp_is_instr[i_type].rs2_valid   <= raaft_rs2_valid;
             dp_is_instr[i_type].rs1_rdy     <= '1;

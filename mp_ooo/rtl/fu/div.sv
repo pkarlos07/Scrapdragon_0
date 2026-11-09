@@ -6,7 +6,9 @@ import rv32im_types::*;
     input   logic               flush,
 
     input   stage_reg_t         fu_stage_in,
-    output  stage_reg_t         fu_stage_out
+    output  stage_reg_t         fu_stage_out,
+
+    output  logic               fu_ready
 );
     parameter a_width = 32;
     parameter b_width = 32;
@@ -49,7 +51,7 @@ import rv32im_types::*;
     end
 
     // instantiate synopsis IP
-    DW_div_pipe divider #(
+    DW_div_pipe #(
         .a_width(a_width), 
         .b_width(b_width),
         .num_stage(stages+1),
@@ -57,7 +59,7 @@ import rv32im_types::*;
         .tc_mode(0),        // unsigned mode always, then edit the outputs
         .rem_mode(1),       // remainder mode per RV32IM spec
         .stall_mode(0)      // not stallable
-        ) (
+    ) divider (
         .clk(clk),
         .rst_n(~rst), // active low
         .en(1'b1), // keep high since pipelined
@@ -118,10 +120,11 @@ import rv32im_types::*;
 
 
     always_ff @(posedge clk) begin
+        fu_ready <= '1; // unstallable so always ready
         if (rst || flush) begin
             // reset or flush instruction case
-            for (integer i=0; i<tages; i++) begin
-                stage_buffer[i].valid = '0;
+            for (integer i=0; i<stages; i++) begin
+                stage_buffer[i].valid <= '0;
             end
             fu_stage_out.valid      <= '0;
         end else begin
