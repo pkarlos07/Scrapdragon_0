@@ -1,7 +1,7 @@
 module s_commit
 import rv32im_types::*;
 (
-    input   logic       clk,
+    // input   logic       clk,
     input   logic       rst,
     
     input   logic       rob_empty,

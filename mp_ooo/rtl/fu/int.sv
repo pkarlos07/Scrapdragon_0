@@ -11,9 +11,6 @@ import rv32im_types::*;
 
     output  logic               fu_ready
 ); 
-    // all combinational logic so always ready
-    assign fu_ready = '1;
-
     stage_reg_t fu_stage_next;
 
     logic [31:0] aluout;
@@ -35,8 +32,8 @@ import rv32im_types::*;
 
     // all combinational logic so always ready
     assign fu_ready = '1;
-    assign forwarding_broadcast_addr = fu_stage_in.rd_addr;
-    assign forwarding_broadcast_data = fu_stage_next.rd_v;
+    // assign forwarding_broadcast_addr = fu_stage_in.rd_addr;
+    // assign forwarding_broadcast_data = fu_stage_next.rd_v;
 
     always_comb begin
         unique case (fu_stage_in.cmp_op)

@@ -23,6 +23,8 @@ import rv32im_types::*;
     logic   [31:0]  rd_v;
     logic           div_by_0_err;
 
+    assign fu_ready = '1; // unstallable so always ready
+
     // input handling selection
     //      converting to unsigned for signed operations
     always_comb begin
@@ -54,7 +56,7 @@ import rv32im_types::*;
     DW_div_pipe #(
         .a_width(a_width), 
         .b_width(b_width),
-        .num_stage(stages+1),
+        .num_stages(stages+1),
         // +1 to account for how the IP does timing (see figures 1-1 and 1-2 in dw_div_pipe.pdf)
         .tc_mode(0),        // unsigned mode always, then edit the outputs
         .rem_mode(1),       // remainder mode per RV32IM spec
@@ -120,7 +122,6 @@ import rv32im_types::*;
 
 
     always_ff @(posedge clk) begin
-        fu_ready <= '1; // unstallable so always ready
         if (rst || flush) begin
             // reset or flush instruction case
             for (integer i=0; i<stages; i++) begin

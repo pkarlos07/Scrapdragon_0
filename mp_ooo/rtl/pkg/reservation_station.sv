@@ -78,13 +78,14 @@ import rv32im_types::*;
     //      then we can swap its entry in the queue with the front when we pop
     always_comb begin
         data_o = queue[0];
+        first_valid_instr = next_re;
         for (integer j = 0; j < DEPTH; j++) begin
             // assumes power of 2 depth for proper overflow
             if (queue[next_re+j].valid && 
                 queue[next_re+j].rs1_valid && 
                 queue[next_re+j].rs2_valid) begin
                 data_o = queue[next_re+j];
-                first_valid_instr = next_re+j;
+                first_valid_instr = DEPTH_LOG2'(next_re+j);
                 break;
             end
         end

@@ -16,9 +16,9 @@ import rv32im_types::*;
 );
 
     parameter RESERVATION_DEPTH = 8;
-    parameter FUNCTIONAL_UNITS = 4;
+    parameter FUNCTIONAL_UNITS = 3;
     parameter PRF_WPORTS = FUNCTIONAL_UNITS;
-    parameter COMMIT_WIDTH = 4;
+    parameter COMMIT_WIDTH = FUNCTIONAL_UNITS;
 
     // ififo ports
     logic   [63:0]              ififo_data_i;
@@ -188,29 +188,29 @@ import rv32im_types::*;
         .fu_ready(fu_ready[0])
     );
 
-    // Index 1 (inst_type=MEM): MEM
-    s_mem s_mem(
+    // Index 1 (inst_type=MUL): MUL
+    s_mul s_mul(
         .*,
         .fu_stage_in(is_fu_instr[1]),
         .fu_stage_out(fu_wb_instr[1]),
         .fu_ready(fu_ready[1])
     );
 
-    // Index 2 (inst_type=MUL): MUL
-    s_mul s_mul(
+    // Index 2 (inst_type=DIV): DIV
+    s_div s_div(
         .*,
         .fu_stage_in(is_fu_instr[2]),
         .fu_stage_out(fu_wb_instr[2]),
         .fu_ready(fu_ready[2])
     );
 
-    // Index 3 (inst_type=DIV): DIV
-    s_div s_div(
-        .*,
-        .fu_stage_in(is_fu_instr[3]),
-        .fu_stage_out(fu_wb_instr[3]),
-        .fu_ready(fu_ready[3])
-    );
+    // Index 3 (inst_type=MEM): MEM
+    // s_mem s_mem(
+    //     .*,
+    //     .fu_stage_in(is_fu_instr[3]),
+    //     .fu_stage_out(fu_wb_instr[3]),
+    //     .fu_ready(fu_ready[3])
+    // );
 
     s_writeback #(
         .BROADCAST_WIDTH(FUNCTIONAL_UNITS)
@@ -229,30 +229,35 @@ import rv32im_types::*;
     logic rvfi_valid[COMMIT_WIDTH];
     logic [63:0] order[COMMIT_WIDTH];
 
-    assign rvfi_valid = !rst && !rob_empty && rob_commit;
-    assign rvfi       = rvfi_valid ? cm_rob_entry.rvfi_data : '0;
+    always_comb begin
+        for (integer i = 0; i < COMMIT_WIDTH; i++) begin
+            rvfi_valid[i]   = !rst && !rob_empty && rob_commit;
+            rvfi[i]         = rvfi_valid[i] ? cm_rob_entry.rvfi_data : '0;
+        end
+    end
 
     always_ff @(posedge clk) begin
-        if (rst)
-            order <= 64'd0;
-        else if (rvfi_valid) begin
-            order <= order + 64'd1;
-
-            if (!rst) begin
-                // $display(
-                //     "rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
-                //     rvfi_valid,
-                //     rob_commit,
-                //     rob_empty,
-                //     rob.head_ptr,
-                //     rob.tail_ptr,
-                //     peek_rob_entry.done
-                // );
-                // $display(
-                //     "iaddr=%h aaddr=%d paddr=%d avalue=%d",
-                //     instr
-                // );
+        for (integer i = 0; i < COMMIT_WIDTH; i++) begin
+            if (rst)
+                order[i] <= 64'd0;
+            else if (rvfi_valid[i]) begin
+                order[i] <= order[i] + 64'd1;
             end
+        end
+        if (!rst) begin
+            // $display(
+            //     "rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
+            //     rvfi_valid,
+            //     rob_commit,
+            //     rob_empty,
+            //     rob.head_ptr,
+            //     rob.tail_ptr,
+            //     peek_rob_entry.done
+            // );
+            // $display(
+            //     "iaddr=%h aaddr=%d paddr=%d avalue=%d",
+            //     instr
+            // );
         end
     end
     

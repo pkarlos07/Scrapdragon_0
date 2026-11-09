@@ -24,8 +24,8 @@ import rv32im_types::*;
     logic   [31:0]  rd_v;
 
     assign fu_ready = '1;
-    assign forwarding_broadcast_addr = fu_stage_in.rd_addr;
-    assign forwarding_broadcast_data = rd_v;
+    // assign forwarding_broadcast_addr = fu_stage_in.rd_addr;
+    // assign forwarding_broadcast_data = rd_v;
 
     // input handling selection
     //      converting to unsigned for signed operations
@@ -103,7 +103,6 @@ import rv32im_types::*;
 
 
     always_ff @(posedge clk) begin
-        fu_ready <= '1;
         if (rst || flush) begin
             // reset or flush instruction case
             for (integer i = 0; i < stages; i++) begin
