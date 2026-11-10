@@ -17,10 +17,10 @@ import rv32im_types::*;
     input   logic               dram_rvalid
 ); 
 
-    logic   [31:0]      ufp_rdata;
-    logic               ufp_resp;
-    logic   [31:0]      ufp_addr;
-    logic   [3:0]       ufp_rmask;
+    logic   [31:0]  ufp_rdata;
+    logic           ufp_resp;
+    logic   [31:0]  ufp_addr;
+    logic   [3:0]   ufp_rmask;
 
     // declare instruction cache
     icache icache (

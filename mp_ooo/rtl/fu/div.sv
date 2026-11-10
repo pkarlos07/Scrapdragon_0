@@ -102,9 +102,9 @@ import rv32im_types::*;
             muldiv_f3_divu: begin
                 // div, unsigned
                 if (div_by_0_err) begin
-                    rd_v = '1;
+                    rd_v    = '1;
                 end else begin
-                    rd_v  = quotient;
+                    rd_v    = quotient;
                 end
             end
             muldiv_f3_rem: begin
@@ -119,7 +119,7 @@ import rv32im_types::*;
                     // for remainder, operand A's sign determines the output's sign
                     rd_v  = ~remainder + 1'b1;
                 end else begin
-                    rd_v  = remainder;
+                    rd_v    = remainder;
                 end
                 
             end
@@ -137,18 +137,18 @@ import rv32im_types::*;
         if (rst || flush) begin
             // reset or flush instruction case
             for (integer i=0; i<stages; i++) begin
-                stage_buffer[i].valid <= '0;
+                stage_buffer[i].valid   <= '0;
             end
-            fu_stage_out.valid      <= '0;
+            fu_stage_out.valid          <= '0;
         end else begin
             // every stage gets propogated
-            stage_buffer[0]         <= fu_stage_in;
+            stage_buffer[0]             <= fu_stage_in;
             for (integer i=0; i<stages-1; i++) begin
-                stage_buffer[i+1]     <= stage_buffer[i];
+                stage_buffer[i+1]       <= stage_buffer[i];
             end
-            fu_stage_out            <= stage_buffer[stages-1];
-            fu_stage_out.rd_v       <= rd_v;
-            fu_stage_out.valid      <= stage_buffer[stages-1].valid && stage_buffer[stages-1].rs1_valid && stage_buffer[stages-1].rs2_valid;
+            fu_stage_out                <= stage_buffer[stages-1];
+            fu_stage_out.rd_v           <= rd_v;
+            fu_stage_out.valid          <= stage_buffer[stages-1].valid && stage_buffer[stages-1].rs1_valid && stage_buffer[stages-1].rs2_valid;
         end
     end
 

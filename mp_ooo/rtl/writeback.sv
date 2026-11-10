@@ -6,7 +6,7 @@ import rv32im_types::*;
 )
 (
     // input   logic               clk,
-    input   logic               rst,
+    input   logic                               rst,
 
     output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_wmask,
     output  logic   [31:0]                      prf_rd_v    [FUNCTIONAL_UNITS],
@@ -17,9 +17,9 @@ import rv32im_types::*;
     output  logic   [(ROB_BITS-1):0]            wb_rob_idx  [FUNCTIONAL_UNITS], // For setting ROB to done
     output  logic                               wb_rob_done [FUNCTIONAL_UNITS],
 
-    input   stage_reg_t         fu_wb_instr                 [FUNCTIONAL_UNITS],
+    input   stage_reg_t                         fu_wb_instr                 [FUNCTIONAL_UNITS],
 
-    output  rvfi_t              wb_rvfi                     [FUNCTIONAL_UNITS]
+    output  rvfi_t                              wb_rvfi                     [FUNCTIONAL_UNITS]
 );
 
     // broadcast/forwarding:

@@ -41,14 +41,14 @@ import rv32im_types::*;
     inst_type   i_type;
     assign i_type = id_dp_instr.i_type;
 
-    logic dispatch_valid;
+    logic       dispatch_valid;
     assign dispatch_valid = !rst && id_dp_instr.valid && !prf_full && !rob_full && !is_dp_full[i_type];
 
     always_comb begin
-        raaft_rs1_addr  = id_dp_instr.rs1_addr;
-        raaft_rs2_addr  = id_dp_instr.rs2_addr;
-        prf_rs1_s       = raaft_rs1_paddr;
-        prf_rs2_s       = raaft_rs2_paddr;
+        raaft_rs1_addr          = id_dp_instr.rs1_addr;
+        raaft_rs2_addr          = id_dp_instr.rs2_addr;
+        prf_rs1_s               = raaft_rs1_paddr;
+        prf_rs2_s               = raaft_rs2_paddr;
         if (!dispatch_valid) begin
             prf_alloc           = '0;
             raaft_new_paddr     = 'x;

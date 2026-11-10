@@ -5,8 +5,8 @@ module fifo
     parameter DEPTH_LOG2 = $clog2(DEPTH)
 )
 (
-    input   logic               clk,
-    input   logic               rst,
+    input   logic                   clk,
+    input   logic                   rst,
 
     input   logic   [WIDTH-1:0]     data_i,
     output  logic   [WIDTH-1:0]     data_o,
@@ -17,10 +17,10 @@ module fifo
     output  logic                   full,   // writes do nothing unless a read is concurrent
     output  logic                   empty   // reads do nothing unless a write is concurrent
 );   
-    logic [WIDTH-1:0]   queue   [DEPTH];
+    logic   [WIDTH-1:0]         queue   [DEPTH];
 
-    logic [DEPTH_LOG2-1:0] next_wr;
-    logic [DEPTH_LOG2-1:0] next_re;
+    logic   [DEPTH_LOG2-1:0]    next_wr;
+    logic   [DEPTH_LOG2-1:0]    next_re;
 
     logic [DEPTH_LOG2-1:0] next_wr_push;
     logic [DEPTH_LOG2-1:0] next_re_pop;

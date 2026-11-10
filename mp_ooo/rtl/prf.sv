@@ -6,8 +6,8 @@ import rv32im_types::*;
     parameter WPORTS = 4
 )
 (
-    input   logic           clk,
-    input   logic           rst,
+    input   logic                   clk,
+    input   logic                   rst,
 
     // read ports
     input   logic   [(BITS-1):0]    rs1_s, rs2_s,
@@ -16,8 +16,8 @@ import rv32im_types::*;
 
     // write ports
     input   logic   [(WPORTS-1):0]  prf_wmask,
-    input   logic   [(BITS-1):0]    rd_s    [WPORTS],
-    input   logic   [31:0]          rd_v    [WPORTS],
+    input   logic   [(BITS-1):0]    rd_s        [WPORTS],
+    input   logic   [31:0]          rd_v        [WPORTS],
     
     // alloc/dealloc ports
     input   logic                   alloc,
@@ -27,7 +27,7 @@ import rv32im_types::*;
     output  logic                   prf_full
 );
 
-    prf_entry               data [SIZE];
+    prf_entry               data        [SIZE];
     logic   [31:0]          rs1, rs2;
 
     logic   [(SIZE-1):0]    used_bitmap;
@@ -38,16 +38,16 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst) begin
             for (integer i = 0; i < SIZE; i++) begin
-                data[i] <= '0;
+                data[i]                 <= '0;
             end
         end else begin
             if (alloc && !full && new_paddr != '0) begin
-                data[new_paddr].valid <= '0;
+                data[new_paddr].valid   <= '0;
             end
             for (integer i = 0; i < WPORTS; i++) begin
                 if (prf_wmask[i] && rd_s[i] != '0) begin
-                    data[rd_s[i]].value    <= rd_v[i];
-                    data[rd_s[i]].valid    <= '1;
+                    data[rd_s[i]].value <= rd_v[i];
+                    data[rd_s[i]].valid <= '1;
                 end
             end
         end
@@ -55,11 +55,11 @@ import rv32im_types::*;
 
     // allocation assignment logic
     always_comb begin
-        new_paddr = '0;
+        new_paddr               = '0;
         if (alloc && !full) begin
             for (integer unsigned i = 0; i < SIZE; i++) begin
                 if (used_bitmap[i] == '0) begin
-                    new_paddr = BITS'(i);
+                    new_paddr   = BITS'(i);
                 end
             end
         end
@@ -88,21 +88,21 @@ import rv32im_types::*;
         for (integer i = 0; i < WPORTS; i++) begin
             if (prf_wmask[i] && rd_s[i] != '0) begin
                 if (rd_s[i] == rs1_s) begin
-                    rs1 = rd_v[i];
-                    prf_rs1_valid = 1'b1;
+                    rs1             = rd_v[i];
+                    prf_rs1_valid   = 1'b1;
                 end
                 if (rd_s[i] == rs2_s) begin
-                    rs2 = rd_v[i];
-                    prf_rs2_valid = 1'b1;
+                    rs2             = rd_v[i];
+                    prf_rs2_valid   = 1'b1;
                 end
             end
         end
         if (rst) begin
-            rs1_v = 'x;
-            rs2_v = 'x;
+            rs1_v                   = 'x;
+            rs2_v                   = 'x;
         end else begin
-            rs1_v = (rs1_s != '0) ? rs1 : '0;
-            rs2_v = (rs2_s != '0) ? rs2 : '0;
+            rs1_v                   = (rs1_s != '0) ? rs1 : '0;
+            rs2_v                   = (rs2_s != '0) ? rs2 : '0;
         end
     end
 

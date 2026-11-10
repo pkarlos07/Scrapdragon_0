@@ -1,10 +1,9 @@
 module raaft
 import rv32im_types::*;
 (
-    input   logic               clk,
-    input   logic               rst,
-    input   logic               raaft_dp_we,
-    input   logic               raaft_cm_we,
+    input   logic                       clk,
+    input   logic                       rst,
+    input   logic                       raaft_dp_we,
 
     // Dispatch ports   
     input   logic   [4:0]               dp_rd_addr,
@@ -14,33 +13,34 @@ import rv32im_types::*;
     // output  logic                       rs1_valid, rs2_valid,
 
     // Commit ports
-    input   logic   [4:0]               cm_rd_addr,
-    input   logic   [(PRF_BITS-1):0]    new_aaddr,
-    output  logic   [(PRF_BITS-1):0]    old_paddr
+    input   logic   [4:0]               cm_rd_addr      [COMMIT_WIDTH],
+    input   logic   [(PRF_BITS-1):0]    new_aaddr       [COMMIT_WIDTH],
+    input   logic                       raaft_cm_we     [COMMIT_WIDTH],
+    output  logic   [(PRF_BITS-1):0]    old_paddr       [COMMIT_WIDTH]
 );
 
-//    typedef struct packed {
-//         logic                       valid;
-//         logic                       aaddr;
-//         logic   [(PRF_BITS-1):0]    paddr;
-//     } raaft_entry; // fun name for rat + arf
-
-    raaft_entry     data    [32];
+    raaft_entry     data        [32];
     logic   [31:0]  rs1, rs2;
 
-    assign old_paddr = data[cm_rd_addr].aaddr;
+    always_comb begin
+        for (integer i=0; i<COMMIT_WIDTH; i++) begin
+            old_paddr[i] = data[cm_rd_addr[i]].aaddr;
+        end
+    end
 
     // write new data
     always_ff @(posedge clk) begin
         if (rst) begin
             for (integer i = 0; i < 32; i++) begin
-                data[i]         <= '0;
-                data[i].valid   <= '1;
+                data[i]                     <= '0;
+                data[i].valid               <= '1;
             end
         end else begin
-            if (raaft_cm_we && (cm_rd_addr != 5'd0)) begin
-                data[cm_rd_addr].valid      <= (new_aaddr == data[cm_rd_addr].paddr);
-                data[cm_rd_addr].aaddr      <= new_aaddr;
+            for (integer i=0; i<COMMIT_WIDTH; i++) begin
+                if (raaft_cm_we[i] && (cm_rd_addr[i] != 5'd0)) begin
+                    data[cm_rd_addr[i]].valid      <= 1'b1;
+                    data[cm_rd_addr[i]].aaddr      <= new_aaddr[i];
+                end
             end
             if (raaft_dp_we && (dp_rd_addr != 5'd0)) begin
                 data[dp_rd_addr].valid      <= '0;

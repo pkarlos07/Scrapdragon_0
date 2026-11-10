@@ -5,6 +5,7 @@ package rv32im_types;
     localparam PRF_BITS = $clog2(PRF_SIZE);
     localparam ROB_SIZE = 64;
     localparam ROB_BITS = $clog2(ROB_SIZE);
+    localparam COMMIT_WIDTH = 4;
 
     typedef enum logic {
         rs1_out = 1'b0,

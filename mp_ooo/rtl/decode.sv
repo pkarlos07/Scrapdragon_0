@@ -14,7 +14,7 @@ import rv32im_types::*;
 
     output  stage_reg_t         id_dp_instr
 );
-    logic mem_wait, load_stall, flush;
+    logic   mem_wait, load_stall, flush;
     assign mem_wait = 1'b0;
     assign load_stall = 1'b0;
     assign flush = 1'b0;

@@ -18,7 +18,6 @@ import rv32im_types::*;
     parameter RESERVATION_DEPTH = 8;
     parameter FUNCTIONAL_UNITS = 3;
     parameter PRF_WPORTS = FUNCTIONAL_UNITS;
-    parameter COMMIT_WIDTH = FUNCTIONAL_UNITS;
 
     // ififo ports
     logic   [63:0]              ififo_data_i;
@@ -43,51 +42,49 @@ import rv32im_types::*;
     
     // raaft ports
     logic                       raaft_dp_we;
-    logic                       raaft_cm_we;  
     logic   [4:0]               raaft_dp_rd_addr;
     logic   [(PRF_BITS-1):0]    raaft_new_paddr;
     logic   [4:0]               raaft_rs1_addr, raaft_rs2_addr;
     logic   [(PRF_BITS-1):0]    raaft_rs1_paddr, raaft_rs2_paddr;
-    // logic                       raaft_rs1_valid, raaft_rs2_valid;
-    logic   [4:0]               raaft_cm_rd_addr;
-    logic   [(PRF_BITS-1):0]    raaft_new_aaddr;
-    logic   [(PRF_BITS-1):0]    raaft_old_paddr;
+    logic                       raaft_rs1_valid, raaft_rs2_valid;
+    logic   [4:0]               raaft_cm_rd_addr    [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    raaft_new_aaddr     [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    raaft_old_paddr     [COMMIT_WIDTH];
+    logic                       raaft_cm_we         [COMMIT_WIDTH];
 
     // rob ports
-    logic           rob_commit;
-    logic           rob_create_entry;
-    rob_entry       dp_rob_entry;
-    rob_entry       cm_rob_entry;
-    rob_entry       peek_rob_entry;
+    logic                       rob_commit;
+    logic                       rob_create_entry;
+    rob_entry                   dp_rob_entry;
+    rob_entry                   cm_rob_entry;
     logic   [(ROB_BITS-1):0]    rob_idx;
-    logic           rob_full;
-    logic           rob_empty;
+    logic                       rob_full;
+    logic                       rob_empty;
     logic   [(ROB_BITS-1):0]    wb_rob_idx  [FUNCTIONAL_UNITS];
-    logic           wb_rob_done             [FUNCTIONAL_UNITS];
+    logic                       wb_rob_done [FUNCTIONAL_UNITS];
     
     // decode ports
-    stage_reg_t     id_dp_instr;
+    stage_reg_t                 id_dp_instr;
 
     // dispatch ports
-    logic           is_dp_full                  [FUNCTIONAL_UNITS];
-    logic           dp_is_valid                 [FUNCTIONAL_UNITS];
-    stage_reg_t     dp_is_instr                 [FUNCTIONAL_UNITS];
+    logic                       is_dp_full  [FUNCTIONAL_UNITS];
+    logic                       dp_is_valid [FUNCTIONAL_UNITS];
+    stage_reg_t                 dp_is_instr [FUNCTIONAL_UNITS];
 
     // issue ports
-    logic   [31:0]  forwarding_broadcast_data   [FUNCTIONAL_UNITS];
-    logic   [(PRF_BITS-1):0]   forwarding_broadcast_addr   [FUNCTIONAL_UNITS];
-    stage_reg_t     is_fu_instr                 [FUNCTIONAL_UNITS];
-    logic           fu_ready                    [FUNCTIONAL_UNITS];
+    logic   [31:0]              forwarding_broadcast_data   [FUNCTIONAL_UNITS];
+    logic   [(PRF_BITS-1):0]    forwarding_broadcast_addr   [FUNCTIONAL_UNITS];
+    stage_reg_t                 is_fu_instr                 [FUNCTIONAL_UNITS];
+    logic                       fu_ready                    [FUNCTIONAL_UNITS];
 
     // functional unit ports
-    stage_reg_t     fu_wb_instr                 [FUNCTIONAL_UNITS];
+    stage_reg_t                 fu_wb_instr [FUNCTIONAL_UNITS];
 
     // writeback ports
-    rvfi_t          wb_rvfi                     [FUNCTIONAL_UNITS];
+    rvfi_t                      wb_rvfi     [FUNCTIONAL_UNITS];
 
     // hazard signals
-    logic   flush;
-    logic   load_stall;
+    logic   flush, load_stall;
 
     assign flush = '0;
     assign load_stall = '0;
@@ -227,17 +224,17 @@ import rv32im_types::*;
 
 
     // rvfi order/valid signals
-    rvfi_t rvfi[COMMIT_WIDTH];
-    logic rvfi_valid[COMMIT_WIDTH];
-    logic [63:0] order[COMMIT_WIDTH];
+    rvfi_t          rvfi        [COMMIT_WIDTH];
+    logic           rvfi_valid  [COMMIT_WIDTH];
+    logic   [63:0]  order       [COMMIT_WIDTH];
 
     always_comb begin
         for (integer i = 0; i < COMMIT_WIDTH; i++) begin
             rvfi_valid[i]   = '0;
             rvfi[i]         = '0;
         end
-        rvfi_valid[0]   = !rst && !rob_empty && rob_commit;
-        rvfi[0]         = rvfi_valid[0] ? cm_rob_entry.rvfi_data : '0;
+        rvfi_valid[0]       = !rst && !rob_empty && rob_commit;
+        rvfi[0]             = (rvfi_valid[0] ? cm_rob_entry.rvfi_data) : '0;
     end
 
     always_ff @(posedge clk) begin
