@@ -5,7 +5,7 @@ import rv32im_types::*;
     parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
 )
 (
-    //input   logic               clk,
+    input   logic               clk,
     input   logic                               rst,
 
     output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_wmask,
