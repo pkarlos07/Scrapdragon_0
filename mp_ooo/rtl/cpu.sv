@@ -48,7 +48,7 @@ import rv32im_types::*;
     logic   [(PRF_BITS-1):0]    raaft_new_paddr;
     logic   [4:0]               raaft_rs1_addr, raaft_rs2_addr;
     logic   [(PRF_BITS-1):0]    raaft_rs1_paddr, raaft_rs2_paddr;
-    logic                       raaft_rs1_valid, raaft_rs2_valid;
+    // logic                       raaft_rs1_valid, raaft_rs2_valid;
     logic   [4:0]               raaft_cm_rd_addr;
     logic   [(PRF_BITS-1):0]    raaft_new_aaddr;
     logic   [(PRF_BITS-1):0]    raaft_old_paddr;
@@ -142,8 +142,8 @@ import rv32im_types::*;
         .rs2_addr(raaft_rs2_addr),
         .rs1_paddr(raaft_rs1_paddr),
         .rs2_paddr(raaft_rs2_paddr),
-        .rs1_valid(raaft_rs1_valid),
-        .rs2_valid(raaft_rs2_valid),
+        // .rs1_valid(raaft_rs1_valid),
+        // .rs2_valid(raaft_rs2_valid),
         .cm_rd_addr(raaft_cm_rd_addr),
         .new_aaddr(raaft_new_aaddr),
         .old_paddr(raaft_old_paddr)

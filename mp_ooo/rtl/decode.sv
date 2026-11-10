@@ -8,8 +8,8 @@ import rv32im_types::*;
     output  logic               ififo_pop,
     input   logic               ififo_empty,
 
-    input   logic               prf_full,
-    input   logic               rob_full,
+    // input   logic               prf_full,
+    // input   logic               rob_full,
     input   logic               rob_create_entry,
 
     output  stage_reg_t         id_dp_instr

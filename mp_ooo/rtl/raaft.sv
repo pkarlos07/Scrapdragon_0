@@ -11,7 +11,7 @@ import rv32im_types::*;
     input   logic   [(PRF_BITS-1):0]    new_paddr,
     input   logic   [4:0]               rs1_addr, rs2_addr,
     output  logic   [(PRF_BITS-1):0]    rs1_paddr, rs2_paddr,
-    output  logic                       rs1_valid, rs2_valid,
+    // output  logic                       rs1_valid, rs2_valid,
 
     // Commit ports
     input   logic   [4:0]               cm_rd_addr,
@@ -53,14 +53,14 @@ import rv32im_types::*;
     always_comb begin
         if (rst) begin
             rs1_paddr = 'x;
-            rs1_valid = '0;
+            // rs1_valid = '0;
             rs2_paddr = 'x;
-            rs2_valid = '0;
+            // rs2_valid = '0;
         end else begin
             rs1_paddr = data[rs1_addr].paddr;
-            rs1_valid = (data[rs1_addr].valid);
+            // rs1_valid = (data[rs1_addr].valid);
             rs2_paddr = data[rs2_addr].paddr;
-            rs2_valid = (data[rs2_addr].valid);
+            // rs2_valid = (data[rs2_addr].valid);
         end
     end
 
