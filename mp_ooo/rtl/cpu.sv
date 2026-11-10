@@ -230,39 +230,38 @@ import rv32im_types::*;
 
     always_comb begin
         for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-            rvfi_valid[i]   = '0;
-            rvfi[i]         = '0;
+            rvfi_valid[i]       = !rst && !rob_empty && (i < 32'(rob_commit));
+            rvfi[i]             = cm_rob_entry[i].rvfi_data;
+            order[i]            = order_base + 64'(i);
         end
         rvfi_valid[0]       = !rst && !rob_empty && rob_commit;
         rvfi[0]             = (rvfi_valid[0] ? cm_rob_entry.rvfi_data) : '0;
     end
-
+    // shaman...
     always_ff @(posedge clk) begin
         for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-            if (rst)
-                order[i] <= 64'd0;
-            else if (rvfi_valid[i]) begin
-                order[i] <= order[i] + 64'd1;
+            if (rst) begin
+                order_base <= 64'd0;
+            end else if (!rob_empty) begin
+                order_base <= order_base + 64'(rob_commit);
             end
         end
-        // if (!rst) begin
-        //     for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-        //         $display(
-        //             "COMMIT %1d: rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
-        //             i,
-        //             rvfi_valid[i],
-        //             rob_commit,
-        //             rob_empty,
-        //             rob.head_ptr,
-        //             rob.tail_ptr,
-        //             peek_rob_entry.done
-        //         );
-        //     end
-        //     // $display(
-        //     //     "iaddr=%h aaddr=%d paddr=%d avalue=%d",
-        //     //     instr, 
-        //     // );
-        // end
+        if (!rst && rob_commit > '0) begin
+            for (integer i = 0; i < COMMIT_WIDTH; i++) begin
+                $display(
+                    "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h inst=%h",
+                    i,
+                    rvfi_valid[i],
+                    32'(rob_commit),
+                    32'(order[i]),
+                    32'(order_base),
+                    cm_rob_entry[i].rvfi_data.pc_rdata,
+                    rob.head_ptr,
+                    rob.tail_ptr,
+                    cm_rob_entry[i].rvfi_data.inst
+                );
+            end
+        end
     end
     
 endmodule : cpu

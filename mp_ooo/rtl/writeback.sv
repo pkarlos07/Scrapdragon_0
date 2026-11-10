@@ -5,7 +5,7 @@ import rv32im_types::*;
     parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
 )
 (
-    // input   logic               clk,
+    input   logic               clk,
     input   logic                               rst,
 
     output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_wmask,
@@ -22,6 +22,18 @@ import rv32im_types::*;
     output  rvfi_t                              wb_rvfi                     [FUNCTIONAL_UNITS]
 );
 
+    // always_ff @(posedge clk) begin
+    //     for (integer i=0; i<FUNCTIONAL_UNITS; i++) begin
+    //         $display(
+    //             "WRITEBACK: pc_in=%h wb_rob_idx=%h wb_rob_done=%b",
+    //             fu_wb_instr[i].pc,
+    //             wb_rob_idx[i],
+    //             wb_rob_done[i]
+    //         );
+    //     end
+        
+    // end
+
     // broadcast/forwarding:
     //      prf_rd_v[0] goes to forwarding_broadcast_data[0], etc
     always_comb begin
@@ -29,7 +41,7 @@ import rv32im_types::*;
         forwarding_broadcast_data = prf_rd_v;
     end
 
-    //rob... bor... evil.. shaman... Im Healing...
+    //rob... bor... evil.. shaman... Im Healing... Financial Abundance....
     // set rob to done
     always_comb begin
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin

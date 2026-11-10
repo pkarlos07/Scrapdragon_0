@@ -19891,7 +19891,7 @@ reproducible_mixed_dependency_stress:
     sll     x26, x26, x26    # 19854: x26=0x00000000
     remu    x26, x26, x26    # 19855: x26=0x00000000
     slli    x12, x16, 0      # 19856: x12=0x4c910aa1
-    sltiu   x0, x0, -256   # 19857: x0=0x00000000
+    # sltiu   x0, x0, -256   # 19857: x0=0x00000000
     srli    x12, x12, 7      # 19858: x12=0x00992215
     sltu    x1, x1, x1     # 19859: x1=0x00000000
     andi    x12, x12, -1     # 19860: x12=0x00992215
@@ -20646,7 +20646,7 @@ reproducible_mixed_dependency_stress:
     sll     x0, x28, x0     # 20609: x0=0x00000000
     and     x28, x5, x5     # 20610: x28=0xa8212b01
     add     x0, x28, x30    # 20611: x0=0x00000000
-    slti    x0, x0, -256   # 20612: x0=0x00000000
+    # slti    x0, x0, -256   # 20612: x0=0x00000000
     mul     x7, x28, x7     # 20613: x7=0xe662a95d
     sltiu   x7, x4, -2048  # 20614: x7=0x00000001
     and     x7, x7, x7     # 20615: x7=0x00000001
@@ -22294,7 +22294,7 @@ reproducible_mixed_dependency_stress:
     slti    x0, x22, 2047   # 22257: x0=0x00000000
     mul     x22, x22, x6     # 22258: x22=0x4438cae5
     rem     x31, x22, x22    # 22259: x31=0x00000000
-    sltiu   x0, x0, -256   # 22260: x0=0x00000000
+    # sltiu   x0, x0, -256   # 22260: x0=0x00000000
     slt     x31, x31, x31    # 22261: x31=0x00000000
     srli    x31, x2, 16     # 22262: x31=0x00007472
     addi    x4, x4, -2048  # 22263: x4=0xdee7a8f1

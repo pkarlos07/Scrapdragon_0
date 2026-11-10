@@ -100,6 +100,11 @@ import rv32im_types::*;
     end
     
     always_ff @(posedge clk) begin
+        // $display(
+        //         "INT: pc_in=%h pc_out=%h",
+        //         fu_stage_in.pc,
+        //         fu_stage_out.pc
+        //     );
         if (rst || flush) begin
             // reset or flush instruction case
             fu_stage_out.valid       <= '0;
