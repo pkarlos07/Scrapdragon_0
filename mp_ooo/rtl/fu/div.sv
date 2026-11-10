@@ -136,7 +136,7 @@ import rv32im_types::*;
             end
             fu_stage_out            <= stage_buffer[stages-1];
             fu_stage_out.rd_v       <= rd_v;
-            fu_stage_out.valid      <= fu_stage_out.valid & fu_stage_out.rs1_valid & fu_stage_out.rs2_valid;
+            fu_stage_out.valid      <= stage_buffer[stages-1].valid && stage_buffer[stages-1].rs1_valid && stage_buffer[stages-1].rs2_valid;
         end
     end
 

@@ -52,9 +52,8 @@ import rv32im_types::*;
                     wb_rvfi[i].rd_wdata = fu_wb_instr[i].rd_v;
                 end
                 wb_rvfi[i].pc_rdata = fu_wb_instr[i].pc;
-                wb_rvfi[i].pc_wdata = fu_wb_instr[i].br_target;
-
-                end
+                wb_rvfi[i].pc_wdata = fu_wb_instr[i].pc + 32'd4;
+            end
         end
     end
 
@@ -68,7 +67,10 @@ import rv32im_types::*;
             end else begin
                 prf_rd_v[i]     = fu_wb_instr[i].rd_v;
                 prf_rd_s[i]     = fu_wb_instr[i].rd_paddr;
-                prf_wmask[i]    = 1'b1;
+                prf_wmask[i]    = !rst  && fu_wb_instr[i].valid
+                                        && fu_wb_instr[i].regf_we
+                                        && (fu_wb_instr[i].rd_addr != '0)
+                                        && (fu_wb_instr[i].rd_paddr != '0);
             end
         end
     end

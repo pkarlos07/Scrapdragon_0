@@ -23,7 +23,7 @@ import rv32im_types::*;
     assign inst         = ififo_data_o[63:32];
     assign pc           = ififo_data_o[31:0];
 
-    assign ififo_pop = (ififo_empty) ? '0 : '1;
+    assign ififo_pop = (ififo_empty || prf_full || rob_full) ? '0 : '1;
 
     logic   [31:0]  i_imm, s_imm, b_imm, u_imm, j_imm;
     assign i_imm  = {{21{inst[31]}}, inst[30:20]};
@@ -174,15 +174,10 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst || flush) begin
             // reset or flush instruction case
-            id_dp_instr.valid       <= '0;
-        // end else if (prf_full || rob_full) begin
-        //     // hold instruction but preserve writeback values
-        //     if (id_dp_instr.valid && mm_wb_rd_s != '0) begin
-        //         if (id_dp_instr.rs1_addr == mm_wb_rd_s)
-        //             id_dp_instr.rs1_v   <= mm_wb_rd_v;
-        //         if (id_dp_instr.rs2_addr == mm_wb_rd_s)
-        //             id_dp_instr.rs2_v   <= mm_wb_rd_v;
-        //     end
+            id_dp_instr             <= '0;
+        end else if (prf_full || rob_full) begin
+            // hold instruction but preserve writeback values
+            id_dp_instr             <= id_dp_instr;
         end else if (load_stall) begin
             // nop (bubble)
             id_dp_instr.valid       <= '0;

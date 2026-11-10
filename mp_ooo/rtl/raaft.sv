@@ -34,7 +34,8 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst) begin
             for (integer i = 0; i < 32; i++) begin
-                data[i] <= '0;
+                data[i]         <= '0;
+                data[i].valid   <= '1;
             end
         end else begin
             if (raaft_cm_we && (cm_rd_addr != 5'd0)) begin

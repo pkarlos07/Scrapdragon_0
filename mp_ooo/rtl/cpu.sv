@@ -34,6 +34,7 @@ import rv32im_types::*;
     logic   [31:0]              prf_rd_v    [PRF_WPORTS];   
     logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s;
     logic   [31:0]              prf_rs1_v, prf_rs2_v;
+    logic                       prf_rs1_valid, prf_rs2_valid;
     logic                       prf_alloc;
     logic   [(PRF_BITS-1):0]    prf_new_paddr;
     logic                       prf_dealloc;
@@ -231,9 +232,11 @@ import rv32im_types::*;
 
     always_comb begin
         for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-            rvfi_valid[i]   = !rst && !rob_empty && rob_commit;
-            rvfi[i]         = rvfi_valid[i] ? cm_rob_entry.rvfi_data : '0;
+            rvfi_valid[i]   = '0;
+            rvfi[i]         = '0;
         end
+        rvfi_valid[0]   = !rst && !rob_empty && rob_commit;
+        rvfi[0]         = rvfi_valid[0] ? cm_rob_entry.rvfi_data : '0;
     end
 
     always_ff @(posedge clk) begin
@@ -245,18 +248,21 @@ import rv32im_types::*;
             end
         end
         if (!rst) begin
-            // $display(
-            //     "rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
-            //     rvfi_valid,
-            //     rob_commit,
-            //     rob_empty,
-            //     rob.head_ptr,
-            //     rob.tail_ptr,
-            //     peek_rob_entry.done
-            // );
+            for (integer i = 0; i < COMMIT_WIDTH; i++) begin
+                $display(
+                    "COMMIT %1d: rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
+                    i,
+                    rvfi_valid[i],
+                    rob_commit,
+                    rob_empty,
+                    rob.head_ptr,
+                    rob.tail_ptr,
+                    peek_rob_entry.done
+                );
+            end
             // $display(
             //     "iaddr=%h aaddr=%d paddr=%d avalue=%d",
-            //     instr
+            //     instr, 
             // );
         end
     end

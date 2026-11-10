@@ -51,14 +51,16 @@ import rv32im_types::*;
     
     always_comb begin
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
-            is_fu_instr[i]  = out_rstation[i];
-            pop[i]          = !rst  && fu_ready[i] 
-                                    && out_rstation[i].valid
-                                    && out_rstation[i].rs1_valid
-                                    && out_rstation[i].rs2_valid;
-            is_dp_full[i]   = full[i];
-            push[i]         = dp_is_valid[i];
-            in_rstation[i]  = dp_is_instr[i];
+            pop[i]                  = !rst  && fu_ready[i] 
+                                        && !empty[i]
+                                        && out_rstation[i].valid
+                                        && out_rstation[i].rs1_valid
+                                        && out_rstation[i].rs2_valid;
+            is_fu_instr[i]          = out_rstation[i];
+            is_fu_instr[i].valid    = pop[i];
+            is_dp_full[i]           = full[i];
+            push[i]                 = !rst && dp_is_valid[i];
+            in_rstation[i]          = dp_is_instr[i];
         end
     end
 

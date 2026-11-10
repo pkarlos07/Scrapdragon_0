@@ -12,6 +12,7 @@ import rv32im_types::*;
     // read ports
     input   logic   [(BITS-1):0]    rs1_s, rs2_s,
     output  logic   [31:0]          rs1_v, rs2_v,
+    output  logic                   prf_rs1_valid, prf_rs2_valid,
 
     // write ports
     input   logic   [(WPORTS-1):0]  prf_wmask,
@@ -40,6 +41,9 @@ import rv32im_types::*;
                 data[i] <= '0;
             end
         end else begin
+            if (alloc && !full && new_paddr != '0) begin
+                data[new_paddr].valid <= '0;
+            end
             for (integer i = 0; i < WPORTS; i++) begin
                 if (prf_wmask[i] && rd_s[i] != '0) begin
                     data[rd_s[i]].value    <= rd_v[i];
@@ -63,18 +67,36 @@ import rv32im_types::*;
 
     // update allocation table
     always_ff @(posedge clk) begin
-        if (rst)
+        if (rst) begin
             used_bitmap                 <= '0;
-        else begin
+            used_bitmap[0]              <= '1;
+        end else begin
             if (alloc && !full)
                 used_bitmap[new_paddr]  <= '1;
-            if (dealloc && !empty)
+            if (dealloc && !empty && old_paddr != '0)
                 used_bitmap[old_paddr]  <= '0;
         end
     end
 
     // read logic
+    // and logic for reading while writing
     always_comb begin
+        rs1 = data[rs1_s].value;
+        rs2 = data[rs2_s].value;
+        prf_rs1_valid = (rs1_s == '0) ? 1'b1 : data[rs1_s].valid;
+        prf_rs2_valid = (rs2_s == '0) ? 1'b1 : data[rs2_s].valid;
+        for (integer i = 0; i < WPORTS; i++) begin
+            if (prf_wmask[i] && rd_s[i] != '0) begin
+                if (rd_s[i] == rs1_s) begin
+                    rs1 = rd_v[i];
+                    prf_rs1_valid = 1'b1;
+                end
+                if (rd_s[i] == rs2_s) begin
+                    rs2 = rd_v[i];
+                    prf_rs2_valid = 1'b1;
+                end
+            end
+        end
         if (rst) begin
             rs1_v = 'x;
             rs2_v = 'x;
@@ -83,17 +105,6 @@ import rv32im_types::*;
             rs2_v = (rs2_s != '0) ? rs2 : '0;
         end
     end
-
-    // TODO: NEEDS UPDATING
-    // logic for reading while writing
-    // assign rs1 = (prf_we && rd_s == rs1_s)
-    //         ? rd_v : data[rs1_s];
-    //
-    // assign rs2 = (prf_we && rd_s == rs2_s)
-    //         ? rd_v : data[rs2_s];
-    
-    assign rs1 = data[rs1_s].value;
-    assign rs2 = data[rs2_s].value;
 
     assign empty    = (used_bitmap == '0);
     assign full     = (used_bitmap == '1);

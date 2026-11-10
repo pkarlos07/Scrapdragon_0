@@ -61,11 +61,15 @@ import rv32im_types::*;
             // now we do the broadcast checking - this is why this is a separate module from regular FIFOs
             for (integer j=0; j<DEPTH; j++) begin
                 for (integer i=0; i<BROADCAST_WIDTH; i++) begin // rs hazard checking
-                    if (!queue[j].rs1_valid && (queue[j].rs1_paddr == forwarding_broadcast_addr[i])) begin
+                    if (queue[j].valid
+                        && !queue[j].rs1_valid
+                        && (queue[j].rs1_paddr == forwarding_broadcast_addr[i])) begin
                         queue[j].rs1_v <= forwarding_broadcast_data[i];
                         queue[j].rs1_valid <= 1'b1;
                     end
-                    if (!queue[j].rs2_valid && (queue[j].rs2_paddr == forwarding_broadcast_addr[i])) begin
+                    if (queue[j].valid
+                        && !queue[j].rs2_valid
+                        && (queue[j].rs2_paddr == forwarding_broadcast_addr[i])) begin
                         queue[j].rs2_v <= forwarding_broadcast_data[i];
                         queue[j].rs2_valid <= 1'b1;
                     end
@@ -81,17 +85,17 @@ import rv32im_types::*;
         first_valid_instr = next_re;
         for (integer j = 0; j < DEPTH; j++) begin
             // assumes power of 2 depth for proper overflow
-            if (queue[next_re+j].valid && 
-                queue[next_re+j].rs1_valid && 
-                queue[next_re+j].rs2_valid) begin
-                data_o = queue[next_re+j];
-                first_valid_instr = DEPTH_LOG2'(next_re+j);
+            if (queue[DEPTH_LOG2'(next_re + j)].valid && 
+                queue[DEPTH_LOG2'(next_re + j)].rs1_valid && 
+                queue[DEPTH_LOG2'(next_re + j)].rs2_valid) begin
+                data_o = queue[DEPTH_LOG2'(next_re + j)];
+                first_valid_instr = DEPTH_LOG2'(next_re + j);
                 break;
             end
         end
     end
 
     assign full = (next_wr_push == next_re);
-    assign empty = (next_re_pop == next_wr);
+    assign empty = (next_re == next_wr);
 
 endmodule : reservation_station
