@@ -10,6 +10,7 @@ import rv32im_types::*;
 
     input   logic               prf_full,
     input   logic               rob_full,
+    input   logic               rob_create_entry,
 
     output  stage_reg_t         id_dp_instr
 );
@@ -23,7 +24,7 @@ import rv32im_types::*;
     assign inst         = ififo_data_o[63:32];
     assign pc           = ififo_data_o[31:0];
 
-    assign ififo_pop = (ififo_empty || prf_full || rob_full) ? '0 : '1;
+    assign ififo_pop = !rst && !flush && !load_stall && !ififo_empty && (!id_dp_instr.valid || rob_create_entry);
 
     logic   [31:0]  i_imm, s_imm, b_imm, u_imm, j_imm;
     assign i_imm  = {{21{inst[31]}}, inst[30:20]};
@@ -175,7 +176,7 @@ import rv32im_types::*;
         if (rst || flush) begin
             // reset or flush instruction case
             id_dp_instr             <= '0;
-        end else if (prf_full || rob_full) begin
+        end else if (id_dp_instr.valid && !rob_create_entry) begin
             // hold instruction but preserve writeback values
             id_dp_instr             <= id_dp_instr;
         end else if (load_stall) begin

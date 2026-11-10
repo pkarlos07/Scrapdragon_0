@@ -176,7 +176,8 @@ import rv32im_types::*;
         .BROADCAST_WIDTH(FUNCTIONAL_UNITS),
         .DEPTH(RESERVATION_DEPTH)
     ) s_issue(
-        .*
+        .*,
+        .forwarding_broadcast_valid(prf_wmask)
     );
 
     // Functional Units

@@ -34,15 +34,6 @@
         end
     end
 
-    // shaman.... sacred geometry... 
-    task simple_shaman_spell_evil(
-    );
-        repeat (10) begin
-            $display("oiiioioioioiooioioioioooooioioiooo");
-            repeat (1000000) @(posedge clk);
-        end
-    endtask : simple_shaman_spell_evil
-
     `include `RVFI_REFERENCE_FILE
 
     initial begin
@@ -51,8 +42,6 @@
         repeat (2) @(posedge clk);
         rst         = '0;
         repeat (2) @(posedge clk);
-
-        simple_shaman_spell_evil();
 
         // repeat (100) begin
         //     $display("INSTRUCTION FIFO STATUS - data_i: %08h, data_o: %08h, next_wr: %08h, next_re: %08h @ PC: %08h",
@@ -64,5 +53,4 @@
         //     $display("FIFO DATA: %p", dut.fetch.ififo.queue);
         //     @(posedge clk);
         // end
-        $finish;
     end

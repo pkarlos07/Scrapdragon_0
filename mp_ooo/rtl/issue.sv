@@ -9,8 +9,9 @@ import rv32im_types::*;
     input   logic           clk,
     input   logic           rst,
 
-    input   logic [31:0]    forwarding_broadcast_data [BROADCAST_WIDTH],
-    input   logic [(PRF_BITS-1):0]     forwarding_broadcast_addr [BROADCAST_WIDTH],
+    input   logic   [31:0]              forwarding_broadcast_data   [BROADCAST_WIDTH],
+    input   logic   [(PRF_BITS-1):0]    forwarding_broadcast_addr   [BROADCAST_WIDTH],
+    input   logic   [(BROADCAST_WIDTH-1):0] forwarding_broadcast_valid,
 
     // we need to take inputs from decode and send some messages back
     input   stage_reg_t     dp_is_instr [FUNCTIONAL_UNITS],
@@ -45,7 +46,8 @@ import rv32im_types::*;
             .full       (full[i]),
             .empty      (empty[i]),
             .forwarding_broadcast_data  (forwarding_broadcast_data),
-            .forwarding_broadcast_addr  (forwarding_broadcast_addr)
+            .forwarding_broadcast_addr  (forwarding_broadcast_addr),
+            .forwarding_broadcast_valid (forwarding_broadcast_valid)
         );
     end endgenerate
     
@@ -58,7 +60,7 @@ import rv32im_types::*;
                                         && out_rstation[i].rs2_valid;
             is_fu_instr[i]          = out_rstation[i];
             is_fu_instr[i].valid    = pop[i];
-            is_dp_full[i]           = full[i];
+            is_dp_full[i]           = full[i] | dp_is_valid[i];
             push[i]                 = !rst && dp_is_valid[i];
             in_rstation[i]          = dp_is_instr[i];
         end

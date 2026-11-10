@@ -31,8 +31,12 @@ import rv32im_types::*;
         unique case (fu_stage_in.funct3)
             muldiv_f3_div: begin
                 // div, signed
-                input_a = ~fu_stage_in.rs1_v + 1'b1;
-                input_b = ~fu_stage_in.rs2_v + 1'b1;
+                input_a = (fu_stage_in.rs1_v[31])
+                        ? ~fu_stage_in.rs1_v + 1'b1
+                        : fu_stage_in.rs1_v;
+                input_b = (fu_stage_in.rs2_v[31])
+                        ? ~fu_stage_in.rs2_v + 1'b1
+                        : fu_stage_in.rs2_v;
             end
             muldiv_f3_divu: begin
                 // div, unsigned
@@ -41,8 +45,12 @@ import rv32im_types::*;
             end
             muldiv_f3_rem: begin
                 // remainder, signed
-                input_a = ~fu_stage_in.rs1_v + 1'b1;
-                input_b = ~fu_stage_in.rs2_v + 1'b1;
+                input_a = (fu_stage_in.rs1_v[31])
+                        ? ~fu_stage_in.rs1_v + 1'b1
+                        : fu_stage_in.rs1_v;
+                input_b = (fu_stage_in.rs2_v[31])
+                        ? ~fu_stage_in.rs2_v + 1'b1
+                        : fu_stage_in.rs2_v;
             end
             default: begin
                 // remainder, unsigned
@@ -102,12 +110,14 @@ import rv32im_types::*;
             muldiv_f3_rem: begin
                 // remainder, signed
                 // spec has don't cares for div by 0 for remainder, so we just don't check
-                if (stage_buffer[stages-1].rs1_v == 32'h80000000 && stage_buffer[stages-1].rs2_v == '1) begin 
+                if (div_by_0_err) begin
+                    rd_v = stage_buffer[stages-1].rs1_v;
+                end else if (stage_buffer[stages-1].rs1_v == 32'h80000000 && stage_buffer[stages-1].rs2_v == '1) begin 
                     // if a=-2^31 and b=-1, this is the only case where overflow is possible and we need to do this:
                     rd_v    = '0;
                 end else if (stage_buffer[stages-1].rs1_v[31]) begin
                     // for remainder, operand A's sign determines the output's sign
-                    rd_v  = ~remainder + 1;
+                    rd_v  = ~remainder + 1'b1;
                 end else begin
                     rd_v  = remainder;
                 end
@@ -115,7 +125,9 @@ import rv32im_types::*;
             end
             default: begin
                 // remainder, unsigned
-                rd_v  = remainder;
+                rd_v = div_by_0_err
+                    ? stage_buffer[stages-1].rs1_v
+                    : remainder;
             end
         endcase
     end

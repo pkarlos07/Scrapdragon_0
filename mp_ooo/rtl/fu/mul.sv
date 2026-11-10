@@ -46,7 +46,7 @@ import rv32im_types::*;
             muldiv_f3_mulhsu: begin
                 // multiply, signed times unsigned (output upper half)
                 //      we flip the sign of input A then set the sign properly at the output
-                input_a = ~fu_stage_in.rs1_v + 1'b1;
+                input_a = fu_stage_in.rs1_v;
                 input_b = fu_stage_in.rs2_v;
                 tc = '0;
             end
