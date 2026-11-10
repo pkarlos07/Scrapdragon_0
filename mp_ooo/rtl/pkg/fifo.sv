@@ -24,8 +24,8 @@ module fifo
 
     logic [DEPTH_LOG2-1:0] next_wr_push;
     logic [DEPTH_LOG2-1:0] next_re_pop;
-    assign next_wr_push = (next_wr == DEPTH_LOG2'(DEPTH-1)) ? '0 : DEPTH_LOG2'(next_wr + 'd1);
-    assign next_re_pop = (next_re == DEPTH_LOG2'(DEPTH-1)) ? '0 : DEPTH_LOG2'(next_re + 'd1);
+    assign next_wr_push = (next_wr == DEPTH_LOG2'(DEPTH - 1'd1)) ? '0 : DEPTH_LOG2'(next_wr + 1'd1);
+    assign next_re_pop = (next_re == DEPTH_LOG2'(DEPTH - 1'd1)) ? '0 : DEPTH_LOG2'(next_re + 1'd1);
 
     always_ff @(posedge clk) begin
         if (rst) begin

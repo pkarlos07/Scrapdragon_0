@@ -57,7 +57,7 @@ import rv32im_types::*;
     always_comb begin
         new_paddr = '0;
         if (alloc && !full) begin
-            for (integer i = 0; i < SIZE; i++) begin
+            for (integer unsigned i = 0; i < SIZE; i++) begin
                 if (used_bitmap[i] == '0) begin
                     new_paddr = BITS'(i);
                 end

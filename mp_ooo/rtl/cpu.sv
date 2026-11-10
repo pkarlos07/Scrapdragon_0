@@ -247,24 +247,24 @@ import rv32im_types::*;
                 order[i] <= order[i] + 64'd1;
             end
         end
-        if (!rst) begin
-            for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-                $display(
-                    "COMMIT %1d: rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
-                    i,
-                    rvfi_valid[i],
-                    rob_commit,
-                    rob_empty,
-                    rob.head_ptr,
-                    rob.tail_ptr,
-                    peek_rob_entry.done
-                );
-            end
-            // $display(
-            //     "iaddr=%h aaddr=%d paddr=%d avalue=%d",
-            //     instr, 
-            // );
-        end
+        // if (!rst) begin
+        //     for (integer i = 0; i < COMMIT_WIDTH; i++) begin
+        //         $display(
+        //             "COMMIT %1d: rvfi_valid=%b commit=%b empty=%b head=%h tail=%h done=%b",
+        //             i,
+        //             rvfi_valid[i],
+        //             rob_commit,
+        //             rob_empty,
+        //             rob.head_ptr,
+        //             rob.tail_ptr,
+        //             peek_rob_entry.done
+        //         );
+        //     end
+        //     // $display(
+        //     //     "iaddr=%h aaddr=%d paddr=%d avalue=%d",
+        //     //     instr, 
+        //     // );
+        // end
     end
     
 endmodule : cpu

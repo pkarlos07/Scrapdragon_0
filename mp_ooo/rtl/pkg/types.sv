@@ -1,10 +1,10 @@
 // Tip: consider copying  mp_verif/rtl/cpu/types.sv over here
 package rv32im_types;
 
-    parameter PRF_SIZE = 64;
-    parameter PRF_BITS = $clog2(PRF_SIZE);
-    parameter ROB_SIZE = 64;
-    parameter ROB_BITS = $clog2(ROB_SIZE);
+    localparam PRF_SIZE = 64;
+    localparam PRF_BITS = $clog2(PRF_SIZE);
+    localparam ROB_SIZE = 64;
+    localparam ROB_BITS = $clog2(ROB_SIZE);
 
     typedef enum logic {
         rs1_out = 1'b0,

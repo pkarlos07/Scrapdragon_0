@@ -18,8 +18,8 @@ import rv32im_types::*;
     output  logic               full,   // writes do nothing unless a read is concurrent
     output  logic               empty,  // reads do nothing unless a write is concurrent
 
-    input   logic   [31:0]      forwarding_broadcast_data [BROADCAST_WIDTH],
-    input   logic   [(PRF_BITS-1):0]       forwarding_broadcast_addr [BROADCAST_WIDTH]
+    input   logic   [31:0]              forwarding_broadcast_data   [BROADCAST_WIDTH],
+    input   logic   [(PRF_BITS-1):0]    forwarding_broadcast_addr   [BROADCAST_WIDTH]
 );
     stage_reg_t   queue   [DEPTH];
 
@@ -28,8 +28,8 @@ import rv32im_types::*;
 
     logic [DEPTH_LOG2-1:0] next_wr_push;
     logic [DEPTH_LOG2-1:0] next_re_pop;
-    assign next_wr_push = (next_wr == DEPTH_LOG2'(DEPTH-1)) ? '0 : DEPTH_LOG2'(next_wr + 1'd1);
-    assign next_re_pop = (next_re == DEPTH_LOG2'(DEPTH-1)) ? '0 : DEPTH_LOG2'(next_re + 1'd1);
+    assign next_wr_push = (next_wr == DEPTH_LOG2'(DEPTH - 1'd1)) ? '0 : DEPTH_LOG2'(next_wr + 1'd1);
+    assign next_re_pop = (next_re == DEPTH_LOG2'(DEPTH - 1'd1)) ? '0 : DEPTH_LOG2'(next_re + 1'd1);
 
     logic [DEPTH_LOG2-1:0] first_valid_instr;
 
@@ -83,7 +83,7 @@ import rv32im_types::*;
     always_comb begin
         data_o = queue[0];
         first_valid_instr = next_re;
-        for (integer j = 0; j < DEPTH; j++) begin
+        for (integer unsigned j = 0; j < DEPTH; j++) begin
             // assumes power of 2 depth for proper overflow
             if (queue[DEPTH_LOG2'(next_re + j)].valid && 
                 queue[DEPTH_LOG2'(next_re + j)].rs1_valid && 

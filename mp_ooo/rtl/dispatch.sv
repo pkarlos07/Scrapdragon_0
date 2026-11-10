@@ -67,8 +67,8 @@ import rv32im_types::*;
 
     // make rob entry
     always_comb begin
-        dp_rob_entry = '0;
-        rob_create_entry = '0;
+        dp_rob_entry                = '0;
+        rob_create_entry            = '0;
         if (dispatch_valid) begin
         // rob entry = valid, done, i_type, rd_addr, rd_paddr, br_pred, br_taken
             dp_rob_entry.valid      = id_dp_instr.valid;

@@ -30,11 +30,11 @@ import rv32im_types::*;
     assign rob_empty    = (tail_ptr == head_ptr);
     assign rob_full     = (next_tail_ptr == head_ptr);
 
-    assign next_head_ptr = (head_ptr == ROB_BITS'(ROB_SIZE - 1))
-                     ? '0 : head_ptr + ROB_BITS'(1);
+    assign next_head_ptr = (head_ptr == ROB_BITS'(ROB_SIZE - 1'd1))
+                     ? '0 : head_ptr + 1'd1;
 
-    assign next_tail_ptr = (tail_ptr == ROB_BITS'(ROB_SIZE - 1))
-                     ? '0 : tail_ptr + ROB_BITS'(1);
+    assign next_tail_ptr = (tail_ptr == ROB_BITS'(ROB_SIZE - 1'd1))
+                     ? '0 : tail_ptr + 1'd1;
 
     assign rob_idx = tail_ptr;
     assign peek_rob_entry = (rst || rob_empty) ? '0 : data[head_ptr];
