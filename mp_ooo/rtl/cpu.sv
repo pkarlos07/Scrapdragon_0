@@ -252,18 +252,20 @@ import rv32im_types::*;
         end
         if (!rst && rob_commit > '0) begin
             for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-                $display(
-                    "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h inst=%h",
-                    i,
-                    rvfi_valid[i],
-                    32'(rob_commit),
-                    32'(order[i]),
-                    32'(order_base),
-                    cm_rob_entry[i].rvfi_data.pc_rdata,
-                    rob.head_ptr,
-                    rob.tail_ptr,
-                    cm_rob_entry[i].rvfi_data.inst
-                );
+                // $display(
+                //     "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rob_full=%b prf_full=%b",
+                //     i,
+                //     rvfi_valid[i],
+                //     32'(rob_commit),
+                //     32'(order[i]),
+                //     32'(order_base),
+                //     cm_rob_entry[i].rvfi_data.pc_rdata,
+                //     rob.head_ptr,
+                //     rob.tail_ptr,
+                //     //cm_rob_entry[i].rvfi_data.inst,
+                //     rob_full,
+                //     prf_full
+                // );
             end
         end
     end
