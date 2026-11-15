@@ -35,7 +35,7 @@ import rv32im_types::*;
         next_head_ptr[0] = head_ptr;
         next_tail_ptr    = (tail_ptr == ROB_BITS'(ROB_SIZE - 1'd1))
                      ? '0 : tail_ptr + 1'd1;
-        for (integer i = 1; i < COMMIT_WIDTH+1; i++) begin
+        for (integer unsigned i = 1; i < unsigned'(COMMIT_WIDTH+1); i++) begin
             next_head_ptr[i] = (next_head_ptr[i - 1] == ROB_BITS'(ROB_SIZE - 1'd1))
                      ? '0 : head_ptr + ROB_BITS'(i);
             //next_tail_ptr[i] = (next_tail_ptr[i-1] == ROB_BITS'(ROB_SIZE - 1))
@@ -45,7 +45,7 @@ import rv32im_types::*;
 
     assign rob_idx = tail_ptr;
     always_comb begin
-        for (integer i=0; i<COMMIT_WIDTH; i++) begin
+        for (integer unsigned i=0; i<COMMIT_WIDTH; i++) begin
             cm_rob_entry[i] = (rst || (tail_ptr-head_ptr <= ROB_BITS'(i))) ? '0 : data[next_head_ptr[i]];
         end
     end
@@ -61,7 +61,7 @@ import rv32im_types::*;
             tail_ptr    <= '0;
         end else begin
             //  committing:
-            for (integer i=0; i<COMMIT_WIDTH; i++) begin
+            for (integer unsigned i=0; i<COMMIT_WIDTH; i++) begin
                 // $display(
                 //     "COMMITTING: i=%d ROB_BITS_i=%d 32_rob_commit=%d cm_rob_entry[i].addr=%h data[next_head_ptr[i]].addr=%h, tail-head=%d",
                 //     i,
