@@ -2,9 +2,9 @@ module s_commit
 import rv32im_types::*;
 (
     // input   logic       clk,
-    input   logic                       rst,
+    //input   logic                       rst,
     
-    input   logic                       rob_empty,
+    //input   logic                       rob_empty,
 
     output  logic   [($clog2(COMMIT_WIDTH)):0]  rob_commit,
     input   rob_entry                           cm_rob_entry    [COMMIT_WIDTH],
