@@ -82,7 +82,7 @@ import rv32im_types::*;
             for (integer unsigned i=0; i<WPORTS; i++) begin
                 if (wb_rob_done[i]) begin
                     data[wb_rob_idx[i]].done <= 1'b1;
-                    data[wb_rob_idx[i]].rvfi <= wb_rvfi[i];
+                    data[wb_rob_idx[i]].rvfi_data <= wb_rvfi[i];
                 end
             end
 

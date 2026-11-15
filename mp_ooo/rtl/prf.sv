@@ -3,7 +3,8 @@ import rv32im_types::*;
 #(
     parameter SIZE = PRF_SIZE,
     parameter BITS = PRF_BITS,
-    parameter WPORTS = 4
+    parameter WPORTS = 4,
+    parameter COMMIT_WIDTH = 4
 )
 (
     input   logic                   clk,
@@ -22,8 +23,8 @@ import rv32im_types::*;
     // alloc/dealloc ports
     input   logic                   alloc,
     output  logic   [(BITS-1):0]    new_paddr,
-    input   logic                   dealloc,
-    input   logic   [(BITS-1):0]    old_paddr,
+    input   logic                   dealloc     [COMMIT_WIDTH],
+    input   logic   [(BITS-1):0]    old_paddr   [COMMIT_WIDTH],
     output  logic                   prf_full
 );
 
@@ -73,8 +74,10 @@ import rv32im_types::*;
         end else begin
             if (alloc && !full)
                 used_bitmap[new_paddr]  <= '1;
-            if (dealloc && !empty && old_paddr != '0)
-                used_bitmap[old_paddr]  <= '0;
+            for (integer i = 0; i < COMMIT_WIDTH; i++) begin
+                if (dealloc[i] && !empty && old_paddr[i] != '0)
+                    used_bitmap[old_paddr[i]]  <= '0;
+            end
         end
     end
 

@@ -45,36 +45,22 @@ import rv32im_types::*;
                 queue[i]    <= '0;
             end
         end else begin
-            if (push && pop) begin // if we are reading and writing (always valid)
-                queue[first_valid_instr]    <= queue[next_re]; // swap first valid and first
-                queue[next_re]              <= '0; // zero out on deallocation to help combinational logic below
-                queue[next_wr]              <= data_i;
-                next_wr                     <= next_wr_push;
-                next_re                     <= next_re_pop;
-            end else if (pop && !empty) begin // if this is a valid read
-                queue[first_valid_instr]    <= queue[next_re]; // swap first valid and first
-                queue[next_re]              <= '0; // zero out on deallocation to help combinational logic below
-                next_re                     <= next_re_pop;
-            end else if (push && !full) begin // if this is a valid write
-                queue[next_wr]              <= data_i;
-                next_wr                     <= next_wr_push;
-            end
-
-
             // now we do the broadcast checking - this is why this is a separate module from regular FIFOs
             for (integer j=0; j<DEPTH; j++) begin
                 for (integer i=0; i<BROADCAST_WIDTH; i++) begin // rs hazard checking
-                    if (queue[j].valid
+                    if (forwarding_broadcast_valid[i]
+                            && queue[j].valid
                             && !queue[j].rs1_valid
                             && (queue[j].rs1_paddr == forwarding_broadcast_addr[i])) begin
-                        queue[j].rs1_v      <= forwarding_broadcast_data[i];
-                        queue[j].rs1_valid  <= 1'b1;
+                        queue[j].rs1_v <= forwarding_broadcast_data[i];
+                        queue[j].rs1_valid <= 1'b1;
                     end
-                    if (queue[j].valid
+                    if (forwarding_broadcast_valid[i]
+                            && queue[j].valid
                             && !queue[j].rs2_valid
                             && (queue[j].rs2_paddr == forwarding_broadcast_addr[i])) begin
-                        queue[j].rs2_v      <= forwarding_broadcast_data[i];
-                        queue[j].rs2_valid  <= 1'b1;
+                        queue[j].rs2_v <= forwarding_broadcast_data[i];
+                        queue[j].rs2_valid <= 1'b1;
                     end
                 end
             end

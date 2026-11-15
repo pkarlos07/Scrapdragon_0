@@ -15,7 +15,7 @@ import rv32im_types::*;
 
     // raaft ports
     input   logic   [(PRF_BITS-1):0]    raaft_rs1_paddr, raaft_rs2_paddr,
-    // input   logic                       raaft_rs1_valid, raaft_rs2_valid,
+    //input   logic                       raaft_rs1_valid, raaft_rs2_valid,
 
     output  logic   [4:0]               raaft_dp_rd_addr,
     output  logic   [(PRF_BITS-1):0]    raaft_new_paddr,

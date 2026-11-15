@@ -28,19 +28,16 @@ always_comb begin
         prf_old_paddr[i]       = '0;
     end
     rob_commit          = '0;
-    if (cm_rob_entry.done && !rob_empty && !rst) begin // done = 1'b1 if ready to commit
-
-        for (integer i=0; i<COMMIT_WIDTH; i++) begin // commit until we find a waiting instruction
-            if (cm_rob_entry[i].done) begin
-                rob_commit += 1'b1;
-                raaft_cm_rd_addr[i] = cm_rob_entry[i].rd_aaddr;
-                raaft_new_aaddr[i] = cm_rob_entry[i].rd_paddr;
-                raaft_cm_we[i] = 1'b1;
-                prf_old_paddr[i] = raaft_old_paddr[i];
-                prf_dealloc[i] = 1'b1;
-            end else begin
-                break;
-            end
+    for (integer i=0; i<COMMIT_WIDTH; i++) begin // commit until we find a waiting instruction
+        if (cm_rob_entry[i].done) begin
+            rob_commit = rob_commit + 1'd1;
+            raaft_cm_rd_addr[i] = cm_rob_entry[i].rd_aaddr;
+            raaft_new_aaddr[i] = cm_rob_entry[i].rd_paddr;
+            raaft_cm_we[i] = 1'b1;
+            prf_old_paddr[i] = raaft_old_paddr[i];
+            prf_dealloc[i] = 1'b1;
+        end else begin
+            break;
         end
     end
 end

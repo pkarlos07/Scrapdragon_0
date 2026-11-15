@@ -36,8 +36,8 @@ import rv32im_types::*;
     logic                       prf_rs1_valid, prf_rs2_valid;
     logic                       prf_alloc;
     logic   [(PRF_BITS-1):0]    prf_new_paddr;
-    logic                       prf_dealloc;
-    logic   [(PRF_BITS-1):0]    prf_old_paddr;
+    logic                       prf_dealloc     [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    prf_old_paddr   [COMMIT_WIDTH];
     logic                       prf_full;
     
     // raaft ports
@@ -53,10 +53,10 @@ import rv32im_types::*;
     logic                       raaft_cm_we         [COMMIT_WIDTH];
 
     // rob ports
-    logic                       rob_commit;
+    logic   [($clog2(COMMIT_WIDTH)):0]  rob_commit;
     logic                       rob_create_entry;
     rob_entry                   dp_rob_entry;
-    rob_entry                   cm_rob_entry;
+    rob_entry                   cm_rob_entry        [COMMIT_WIDTH];
     logic   [(ROB_BITS-1):0]    rob_idx;
     logic                       rob_full;
     logic                       rob_empty;
@@ -118,7 +118,8 @@ import rv32im_types::*;
     // physical register file
     prf #(
         .SIZE(PRF_SIZE),
-        .WPORTS(PRF_WPORTS)
+        .WPORTS(PRF_WPORTS),
+        .COMMIT_WIDTH(COMMIT_WIDTH)
     ) prf (
         .*,
         .rs1_s(prf_rs1_s),
@@ -143,8 +144,8 @@ import rv32im_types::*;
         .rs2_addr(raaft_rs2_addr),
         .rs1_paddr(raaft_rs1_paddr),
         .rs2_paddr(raaft_rs2_paddr),
-        // .rs1_valid(raaft_rs1_valid),
-        // .rs2_valid(raaft_rs2_valid),
+        .rs1_valid(raaft_rs1_valid),
+        .rs2_valid(raaft_rs2_valid),
         .cm_rd_addr(raaft_cm_rd_addr),
         .new_aaddr(raaft_new_aaddr),
         .old_paddr(raaft_old_paddr)
@@ -230,6 +231,7 @@ import rv32im_types::*;
     // rvfi order/valid signals
     rvfi_t          rvfi        [COMMIT_WIDTH];
     logic           rvfi_valid  [COMMIT_WIDTH];
+    logic   [63:0]  order_base;
     logic   [63:0]  order       [COMMIT_WIDTH];
 
     always_comb begin
@@ -238,8 +240,6 @@ import rv32im_types::*;
             rvfi[i]             = cm_rob_entry[i].rvfi_data;
             order[i]            = order_base + 64'(i);
         end
-        rvfi_valid[0]       = !rst && !rob_empty && rob_commit;
-        rvfi[0]             = (rvfi_valid[0] ? cm_rob_entry.rvfi_data) : '0;
     end
     // shaman...
     always_ff @(posedge clk) begin
