@@ -10,13 +10,14 @@ import rv32im_types::*;
 
     // input   logic               prf_full,
     // input   logic               rob_full,
+    input   logic               dispatch_stall,
     input   logic               rob_create_entry,
 
     output  stage_reg_t         id_dp_instr
 );
     logic   mem_wait, load_stall, flush;
     assign mem_wait = 1'b0;
-    assign load_stall = 1'b0;
+    assign load_stall = dispatch_stall;
     assign flush = 1'b0;
 
     logic   [31:0]      inst;
@@ -173,15 +174,17 @@ import rv32im_types::*;
 
     // update stage register
     always_ff @(posedge clk) begin
+        // $display(
+        //         "DECODE  : dispatch_stall=%b addr=%h",
+        //         dispatch_stall,
+        //         pc
+        //     );
         if (rst || flush) begin
             // reset or flush instruction case
             id_dp_instr             <= '0;
-        end else if (id_dp_instr.valid && !rob_create_entry) begin
+        end else if (id_dp_instr.valid && !rob_create_entry || load_stall) begin
             // hold instruction but preserve writeback values
             id_dp_instr             <= id_dp_instr;
-        end else if (load_stall) begin
-            // nop (bubble)
-            id_dp_instr.valid       <= '0;
         end else begin
             id_dp_instr.inst        <= inst;
             id_dp_instr.pc          <= pc;

@@ -33,7 +33,7 @@ import rv32im_types::*;
     logic           fetch;
     logic           discard;
     logic   [63:0]  inst_packet;
-    assign fetch        = ufp_resp;
+    assign fetch        = ufp_resp && !ififo_full;
     assign inst_packet  = {ufp_rdata, pc};
 
     assign ififo_push   = (!rst && ufp_resp && !discard && !ififo_full);
@@ -69,6 +69,12 @@ import rv32im_types::*;
 
     // iterate pc
     always_ff @(posedge clk) begin
+        // $display(
+        //         "FETCH   : ififo_full=%b ufp_resp=%b addr=%h",
+        //         ififo_full,
+        //         ufp_resp,
+        //         pc
+        //     );
         if (rst)
             pc      <= 32'haaaaa000;
         else if (fetch)

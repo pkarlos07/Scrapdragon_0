@@ -60,7 +60,7 @@ import rv32im_types::*;
                                         && out_rstation[i].rs2_valid;
             is_fu_instr[i]          = out_rstation[i];
             is_fu_instr[i].valid    = pop[i];
-            is_dp_full[i]           = full[i] | dp_is_valid[i];
+            is_dp_full[i]           = full[i] && dp_is_valid[i];
             push[i]                 = !rst && dp_is_valid[i];
             in_rstation[i]          = dp_is_instr[i];
         end

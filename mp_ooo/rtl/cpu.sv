@@ -70,6 +70,7 @@ import rv32im_types::*;
     logic                       is_dp_full  [FUNCTIONAL_UNITS];
     logic                       dp_is_valid [FUNCTIONAL_UNITS];
     stage_reg_t                 dp_is_instr [FUNCTIONAL_UNITS];
+    logic                       dispatch_stall;
 
     // issue ports
     logic   [31:0]              forwarding_broadcast_data   [FUNCTIONAL_UNITS];
@@ -84,10 +85,13 @@ import rv32im_types::*;
     rvfi_t                      wb_rvfi     [FUNCTIONAL_UNITS];
 
     // hazard signals
-    logic   flush, load_stall;
+    logic   flush, load_stall, br_fetch;
+    logic   [31:0]      br_fetch_addr;
 
     assign flush = '0;
     assign load_stall = '0;
+    assign br_fetch = '0;
+    assign br_fetch_addr = '0;
 
     assign dram_write = '0;
     assign dram_wdata = 'x;
@@ -248,18 +252,20 @@ import rv32im_types::*;
         end
         if (!rst && rob_commit > '0) begin
             for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-                $display(
-                    "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h inst=%h",
-                    i,
-                    rvfi_valid[i],
-                    32'(rob_commit),
-                    32'(order[i]),
-                    32'(order_base),
-                    cm_rob_entry[i].rvfi_data.pc_rdata,
-                    rob.head_ptr,
-                    rob.tail_ptr,
-                    cm_rob_entry[i].rvfi_data.inst
-                );
+                // $display(
+                //     "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rob_full=%b prf_full=%b",
+                //     i,
+                //     rvfi_valid[i],
+                //     32'(rob_commit),
+                //     32'(order[i]),
+                //     32'(order_base),
+                //     cm_rob_entry[i].rvfi_data.pc_rdata,
+                //     rob.head_ptr,
+                //     rob.tail_ptr,
+                //     //cm_rob_entry[i].rvfi_data.inst,
+                //     rob_full,
+                //     prf_full
+                // );
             end
         end
     end

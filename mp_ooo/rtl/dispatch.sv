@@ -35,7 +35,9 @@ import rv32im_types::*;
     input   logic                       rob_full,
     output  rob_entry                   dp_rob_entry,
     output  logic                       rob_create_entry,
-    input   logic   [(ROB_BITS-1):0]    rob_idx
+    input   logic   [(ROB_BITS-1):0]    rob_idx,
+
+    output  logic                       dispatch_stall // send to fetch&decode
 );
 
     inst_type   i_type;
@@ -43,6 +45,7 @@ import rv32im_types::*;
 
     logic       dispatch_valid;
     assign dispatch_valid = !rst && id_dp_instr.valid && !prf_full && !rob_full && !is_dp_full[i_type];
+    assign dispatch_stall = !rst && (prf_full || rob_full || is_dp_full[i_type]);
 
     always_comb begin
         raaft_rs1_addr          = id_dp_instr.rs1_addr;
@@ -87,7 +90,15 @@ import rv32im_types::*;
             dp_is_instr[i]              <= '0;
             dp_is_valid[i]              <= '0;
         end
-        if (!rst && id_dp_instr.valid && !prf_full && !rob_full && !is_dp_full[i_type]) begin
+        // $display(
+        //         "DISPATCH: dispatch_stall=%b rs_full=%b prf_full=%b rob_full=%b addr=%h",
+        //         dispatch_stall,
+        //         is_dp_full[i_type],
+        //         prf_full,
+        //         rob_full,
+        //         id_dp_instr.pc
+        //     );
+        if (dispatch_valid) begin
             dp_is_instr[i_type]             <= id_dp_instr;
             dp_is_valid[i_type]             <= id_dp_instr.valid;
 
