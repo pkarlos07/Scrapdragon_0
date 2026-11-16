@@ -8,6 +8,7 @@ import rv32im_types::*;
 (
     input   logic                   clk,
     input   logic                   rst,
+    input   logic                   flush,
 
     input   logic   [31:0]              forwarding_broadcast_data   [BROADCAST_WIDTH],
     input   logic   [(PRF_BITS-1):0]    forwarding_broadcast_addr   [BROADCAST_WIDTH],
@@ -38,7 +39,7 @@ import rv32im_types::*;
             .DEPTH(DEPTH)
         ) rstation (
             .clk        (clk),
-            .rst        (rst),
+            .rst        (rst || flush),
             .data_i     (in_rstation[i]),
             .data_o     (out_rstation[i]),
             .push       (push[i]),
@@ -53,7 +54,8 @@ import rv32im_types::*;
     
     always_comb begin
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
-            pop[i]                  = !rst  && fu_ready[i] 
+            pop[i]                  =   !(rst || flush)
+                                        && fu_ready[i] 
                                         && !empty[i]
                                         && out_rstation[i].valid
                                         && out_rstation[i].rs1_valid
@@ -61,7 +63,7 @@ import rv32im_types::*;
             is_fu_instr[i]          = out_rstation[i];
             is_fu_instr[i].valid    = pop[i];
             is_dp_full[i]           = full[i] && dp_is_valid[i];
-            push[i]                 = !rst && dp_is_valid[i];
+            push[i]                 = !(rst || flush) && dp_is_valid[i];
             in_rstation[i]          = dp_is_instr[i];
         end
     end

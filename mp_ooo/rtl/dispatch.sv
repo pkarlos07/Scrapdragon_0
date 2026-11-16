@@ -7,6 +7,7 @@ import rv32im_types::*;
 (
     input   logic                       clk,
     input   logic                       rst,
+    input   logic                       flush,
 
     input   stage_reg_t                 id_dp_instr,
     output  stage_reg_t                 dp_is_instr [FUNCTIONAL_UNITS],
@@ -44,7 +45,7 @@ import rv32im_types::*;
     assign i_type = id_dp_instr.i_type;
 
     logic       dispatch_valid;
-    assign dispatch_valid = !rst && id_dp_instr.valid && !prf_full && !rob_full && !is_dp_full[i_type];
+    assign dispatch_valid = !rst && id_dp_instr.valid && !prf_full && !rob_full && !is_dp_full[i_type] && !flush;
     assign dispatch_stall = !rst && (prf_full || rob_full || is_dp_full[i_type]);
 
     always_comb begin

@@ -4,6 +4,7 @@ import rv32im_types::*;
     input   logic                       clk,
     input   logic                       rst,
     input   logic                       raaft_dp_we,
+    input   logic                       flush,
 
     // Dispatch ports   
     input   logic   [4:0]               dp_rd_addr,
@@ -46,7 +47,11 @@ import rv32im_types::*;
                 data[dp_rd_addr].valid      <= '0;
                 data[dp_rd_addr].paddr      <= new_paddr;
             end
-            
+            if (flush) begin
+                for (integer i = 0; i < 32; i++) begin
+                    data[i].paddr           <= data[i].aaddr;
+                end
+            end
         end
     end
 

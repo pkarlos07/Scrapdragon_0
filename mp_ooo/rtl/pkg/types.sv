@@ -214,6 +214,7 @@ package rv32im_types;
         logic   [4:0]       rs1_addr;
         logic   [4:0]       rs2_addr;
         logic   [4:0]       rd_addr;
+        logic               br_prediction; // 1 for taken, 0 for not taken
 
         // From Decode
         logic   [31:0]      imm;
@@ -239,7 +240,7 @@ package rv32im_types;
         // From Execute
         logic   [31:0]      rd_v;
         logic   [31:0]      br_target; // jump (pc) addr
-        logic               br_taken;
+        logic               br_taken; // 1 for taken, 0 for not taken
 
         // From Memory
         logic   [31:0]      mem_rdata;

@@ -6,6 +6,7 @@ import rv32im_types::*;
 (
     input   logic                   clk,
     input   logic                   rst,
+    input   logic                   flush,
     
     input   logic [(ROB_BITS-1):0]  wb_rob_idx      [WPORTS],       // For setting ROB to done
     input   logic                   wb_rob_done     [WPORTS],
@@ -92,21 +93,6 @@ import rv32im_types::*;
                 data[tail_ptr].done <= '0;
                 tail_ptr        <= next_tail_ptr;
             end
-            /*if (!rob_full && rob_create_entry) begin
-                data[tail_ptr]  <= dp_rob_entry;
-                data[tail_ptr].done <= '0;
-                tail_ptr        <= next_tail_ptr;
-            end
-            if (rob_commit && !rob_empty) begin
-                head_ptr        <= next_head_ptr;
-            end
-            // set as many as FU instructions as done
-            for (integer i = 0; i < WPORTS; i++) begin
-                if (wb_rob_done[i]) begin
-                    data[wb_rob_idx[i]].done <= 1'b1;
-                    data[wb_rob_idx[i]].rvfi_data <= wb_rvfi[i];
-                end
-            end*/
         end
     end
 

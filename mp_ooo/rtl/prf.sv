@@ -9,6 +9,7 @@ import rv32im_types::*;
 (
     input   logic                   clk,
     input   logic                   rst,
+    input   logic                   flush,
 
     // read ports
     input   logic   [(BITS-1):0]    rs1_s, rs2_s,
@@ -23,8 +24,9 @@ import rv32im_types::*;
     // alloc/dealloc ports
     input   logic                   alloc,
     output  logic   [(BITS-1):0]    new_paddr,
-    input   logic                   dealloc     [COMMIT_WIDTH],
-    input   logic   [(BITS-1):0]    old_paddr   [COMMIT_WIDTH],
+    input   logic                   dealloc         [COMMIT_WIDTH],
+    input   logic   [(BITS-1):0]    old_paddr       [COMMIT_WIDTH],
+    input   logic   [(BITS-1):0]    aaddr_validate  [COMMIT_WIDTH],     // sent from commit, sends this when it validates an instruction
     output  logic                   prf_full
 );
 
@@ -32,6 +34,9 @@ import rv32im_types::*;
     logic   [31:0]          rs1, rs2;
 
     logic   [(SIZE-1):0]    used_bitmap;
+    logic   [(SIZE-1):0]    aaddr_bitmap; 
+    // bitmap of addresses that are currently 'valid' i.e. rd_v has been committed (in case of flush, used_bitmap becomes aaddr_bitmap)
+    //      an aaddr is marked 'valid' if aaddr_validate is asserted on a commit, and it remains that way until deallocated
     logic                   full, empty;
     assign prf_full = full;
 
@@ -74,9 +79,17 @@ import rv32im_types::*;
         end else begin
             if (alloc && !full)
                 used_bitmap[new_paddr]  <= '1;
+            if (flush) begin
+                used_bitmap <= aaddr_bitmap;
+            end
             for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-                if (dealloc[i] && !empty && old_paddr[i] != '0)
-                    used_bitmap[old_paddr[i]]  <= '0;
+                if (dealloc[i] && !empty && old_paddr[i] != '0) begin
+                    used_bitmap[old_paddr[i]]       <= '0;
+                    aaddr_bitmap[old_paddr[i]]      <= '0;
+                    aaddr_bitmap[aaddr_validate[i]]  <= 1'b1;
+                    if (flush)
+                        used_bitmap[aaddr_validate[i]] <= 1'b1; // if we commit and flush on the same cycle, make sure used_bitmap is accurate
+                end
             end
         end
     end

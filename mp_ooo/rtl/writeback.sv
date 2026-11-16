@@ -7,6 +7,7 @@ import rv32im_types::*;
 (
     //input   logic               clk,
     input   logic                               rst,
+    input   logic                               flush,
 
     output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_wmask,
     output  logic   [31:0]                      prf_rd_v    [FUNCTIONAL_UNITS],
@@ -72,7 +73,7 @@ import rv32im_types::*;
     // update prf
     always_comb begin
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
-            if (rst || !fu_wb_instr[i].valid) begin
+            if (rst || !fu_wb_instr[i].valid || flush) begin
                 prf_rd_v[i]     = 'x;
                 prf_rd_s[i]     = '0;
                 prf_wmask[i]    = '0;

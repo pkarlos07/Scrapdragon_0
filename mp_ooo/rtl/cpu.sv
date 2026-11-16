@@ -55,6 +55,7 @@ import rv32im_types::*;
     logic   [(PRF_BITS-1):0]    prf_new_paddr;
     logic                       prf_dealloc     [COMMIT_WIDTH];
     logic   [(PRF_BITS-1):0]    prf_old_paddr   [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    prf_aaddr_validate   [COMMIT_WIDTH];
     logic                       prf_full;
     
     // raaft ports
@@ -105,10 +106,7 @@ import rv32im_types::*;
     logic   flush, load_stall, br_fetch;
     logic   [31:0]      br_fetch_addr;
 
-    assign flush = '0;
     assign load_stall = '0;
-    assign br_fetch = '0;
-    assign br_fetch_addr = '0;
 
     // --- CPU Modules ---
 
@@ -157,6 +155,7 @@ import rv32im_types::*;
         .DEPTH(8)
     ) ififo (
         .*,
+        .rst(rst || flush),
         .data_i(ififo_data_i),
         .data_o(ififo_data_o),
         .push(ififo_push),
@@ -182,7 +181,8 @@ import rv32im_types::*;
         .alloc(prf_alloc),
         .new_paddr(prf_new_paddr),
         .dealloc(prf_dealloc),
-        .old_paddr(prf_old_paddr)
+        .old_paddr(prf_old_paddr),
+        .aaddr_validate(prf_aaddr_validate)
     );
 
     // register aliasing architectural file table (or something idk)
@@ -205,6 +205,10 @@ import rv32im_types::*;
     rob #(
         .WPORTS(FUNCTIONAL_UNITS)
     ) rob (
+        .*
+    );
+
+    s_branch s_branch_predictor (
         .*
     );
 

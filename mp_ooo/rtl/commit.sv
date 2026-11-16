@@ -16,7 +16,8 @@ import rv32im_types::*;
 
     // prf dealloc logic
     output  logic                       prf_dealloc             [COMMIT_WIDTH],
-    output  logic   [(PRF_BITS-1):0]    prf_old_paddr           [COMMIT_WIDTH]
+    output  logic   [(PRF_BITS-1):0]    prf_old_paddr           [COMMIT_WIDTH],
+    output  logic   [(PRF_BITS-1):0]    prf_aaddr_validate      [COMMIT_WIDTH]
 );
 
 always_comb begin
@@ -35,6 +36,7 @@ always_comb begin
             raaft_new_aaddr[i] = cm_rob_entry[i].rd_paddr;
             raaft_cm_we[i] = 1'b1;
             prf_old_paddr[i] = raaft_old_paddr[i];
+            prf_aaddr_validate[i] = cm_rob_entry[i].rd_paddr;
             prf_dealloc[i] = 1'b1;
         end else begin
             break;
