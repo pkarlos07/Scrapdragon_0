@@ -11,6 +11,8 @@ import rv32im_types::*;
 
     output  logic               fu_ready
 ); 
+    // START ADDR CALC
+
     // all combinational logic so always ready
     assign fu_ready = '1;
 
