@@ -4,20 +4,20 @@ import rv32im_types::*;
     input   logic               clk,
     input   logic               rst,
 
-    // cache-side signals
+    // instruction cache signals
     input   logic   [31:0]      icache_addr,
     input   logic               icache_read,
     output  logic   [255:0]     icache_rdata,
     output  logic               icache_rvalid,
+    output  logic               icache_ready,
 
+    // data cache signals
     input   logic   [31:0]      dcache_addr,
     input   logic               dcache_read,
     input   logic               dcache_write,
     input   logic   [255:0]     dcache_wdata,
     output  logic   [255:0]     dcache_rdata,
     output  logic               dcache_rvalid,
-
-    output  logic               icache_ready,
     output  logic               dcache_ready,
 
     // memory side signals, dfp -> downward facing port
@@ -95,6 +95,7 @@ import rv32im_types::*;
                 serving_icache  = '1;
             end
         end else if (!rst && burst_active && burst_write) begin
+            // logic for ongoing writes (need to hold dram_write high and set wdata)
             dram_addr       = burst_addr;
             dram_write      = burst_write;
             dram_wdata      = burst_wdata[burst_beat*64 +: 64];

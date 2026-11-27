@@ -19,8 +19,7 @@ import rv32im_types::*;
     output  logic               dram_read,
     input   logic               dram_ready,
 
-    input   logic   [31:0]      dram_raddr,
-    input   logic   [63:0]      dram_rdata,
+    input   logic   [255:0]     dram_rdata,
     input   logic               dram_rvalid
 );
     // input registers
@@ -62,8 +61,6 @@ import rv32im_types::*;
     logic   [(WAY_BITS-1):0]    victim_way;
     logic   [(WAY_BITS-1):0]    victim_way_reg;
 
-    logic   [255:0]     data_buf;
-    logic   [1:0]       beat;
 
     assign accept_request = !rst && !pending_request && (!(|rmask) || hit);
 
@@ -140,17 +137,16 @@ import rv32im_types::*;
                 // hit so combinationally assign output
                 ufp_resp        = '1;
                 update_plru     = '1;
-            end else if (dram_ready) begin // Stage 2: Receive data from dram, set into cache
+                ufp_rdata   = data_out[hit_way][addr[4:2]*32 +: 32];
+            end else begin // Stage 2: Receive data from dram, set into cache
                 // clean miss, send memory request
                 dram_addr       = {addr[31:5], 5'b0};
                 dram_read       = '1;
             end
         end
 
-        ufp_rdata   = data_out[hit_way][addr[4:2]*32 +: 32];
-        
-        if (!rst && beat == 2'd3 && pending_request && dram_rvalid && dram_raddr == {addr[31:5], 5'b0}) begin
-            data_din                    = {dram_rdata, data_buf[191:0]};
+        if (!rst && pending_request && dram_rvalid) begin
+            data_din                    = dram_rdata;;
             data_web[victim_way_reg]    = '0;
             
             tag_din                     = addr[31:9];
@@ -188,28 +184,19 @@ import rv32im_types::*;
             pending_request         <= '0;
             addr                    <= '0;
             rmask                   <= '0;
-            beat                    <= '0;
-            data_buf                <= '0;
             victim_way_reg          <= '0;
         end else begin
             if (accept_request) begin  // hit
                 addr                <= ufp_addr;
                 rmask               <= ufp_rmask;
             end
-            
             if (dram_read && dram_ready) begin
                 pending_request     <= '1;
                 victim_way_reg      <= victim_way;
-                beat                <= '0;
-                data_buf            <= '0;
-            end else if (pending_request && dram_rvalid && dram_raddr == {addr[31:5], 5'b0}) begin // increment clean miss
-                data_buf[beat*64 +: 64] <= dram_rdata;
-                if (beat == 2'd3) begin
-                    pending_request <= '0;
-                    beat            <= '0;
-                    rmask           <= '0;
-                end else
-                    beat            <= beat + 2'd1;
+            end 
+            if (dram_rvalid && pending_request) begin
+                pending_request     <= '0;
+                rmask               <= '0;
             end
         end
     end

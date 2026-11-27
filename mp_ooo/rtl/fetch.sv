@@ -4,28 +4,15 @@ import rv32im_types::*;
     input   logic               clk,
     input   logic               rst,
 
+    output  logic   [31:0]      icache_addr,
+    output  logic   [3:0]       icache_rmask,
+    input   logic   [31:0]      icache_rdata,
+    input   logic               icache_resp,
+
     output  logic   [63:0]      ififo_data_i,
     output  logic               ififo_push,
-    input   logic               ififo_full,
-
-    output  logic   [31:0]      dram_addr,
-    output  logic               dram_read,
-    input   logic               dram_ready,
-
-    input   logic   [31:0]      dram_raddr,
-    input   logic   [63:0]      dram_rdata,
-    input   logic               dram_rvalid
+    input   logic               ififo_full
 ); 
-
-    logic   [31:0]  ufp_rdata;
-    logic           ufp_resp;
-    logic   [31:0]  ufp_addr;
-    logic   [3:0]   ufp_rmask;
-
-    // declare instruction cache
-    icache icache (
-        .*
-    );
 
     logic   [31:0]  pc;
     logic   [31:0]  pc_next;
@@ -33,12 +20,11 @@ import rv32im_types::*;
     logic           fetch;
     logic           discard;
     logic   [63:0]  inst_packet;
-    assign fetch        = ufp_resp && !ififo_full;
-    assign inst_packet  = {ufp_rdata, pc};
+    assign fetch        = icache_resp && !ififo_full;
+    assign inst_packet  = {icache_rdata, pc};
 
-    assign ififo_push   = (!rst && ufp_resp && !discard && !ififo_full);
+    assign ififo_push   = (!rst && icache_resp && !discard && !ififo_full);
     assign ififo_data_i = inst_packet;
-
 
     // static
     always_comb begin
@@ -48,14 +34,14 @@ import rv32im_types::*;
     // fetch instruction
     always_comb begin
         if (rst) begin
-            ufp_addr        = 32'haaaaa000;
-            ufp_rmask       = 4'b0000;
+            icache_addr        = 32'haaaaa000;
+            icache_rmask       = 4'b0000;
         end else begin
-            ufp_rmask       = 4'b1111;
+            icache_rmask       = 4'b1111;
             if (discard)
-                ufp_addr    = pc;
+                icache_addr    = pc;
             else
-                ufp_addr    = (fetch) ? pc_next : pc;
+                icache_addr    = (fetch) ? pc_next : pc;
         end
     end
 
@@ -63,7 +49,7 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst)
             discard <= '0;
-        else if (ufp_resp)
+        else if (icache_resp)
             discard <= '0;
     end
 

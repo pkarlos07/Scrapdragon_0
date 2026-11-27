@@ -19,6 +19,23 @@ import rv32im_types::*;
     parameter FUNCTIONAL_UNITS = 3;
     parameter PRF_WPORTS = FUNCTIONAL_UNITS;
 
+    // icache ports
+    logic   [31:0]      icache_addr;
+    logic   [3:0]       icache_rmask;
+    logic   [31:0]      icache_rdata;
+    logic               icache_resp;
+    logic   [31:0]      icache_dram_addr;
+    logic               icache_dram_read;
+    logic               icache_dram_ready;
+    logic   [255:0]     icache_dram_rdata;
+    logic               icache_dram_rvalid;
+
+    // dcache ports
+    // logic   [31:0]              dcache_addr;
+    // logic   [3:0]               dcache_rmask;
+    // logic   [63:0]              dcache_rdata;
+    // logic                       dcache_resp;
+
     // ififo ports
     logic   [63:0]              ififo_data_i;
     logic   [63:0]              ififo_data_o;
@@ -93,15 +110,48 @@ import rv32im_types::*;
     assign br_fetch = '0;
     assign br_fetch_addr = '0;
 
-    assign dram_write = '0;
-    assign dram_wdata = 'x;
-
     // --- CPU Modules ---
 
     // External data structures
     // caches, tables, fifos
 
     // instruction cache
+    icache icache (
+        .*,
+        .ufp_addr(icache_addr),
+        .ufp_rmask(icache_rmask),
+        .ufp_rdata(icache_rdata),
+        .ufp_resp(icache_resp),
+
+        .dram_addr(icache_dram_addr),
+        .dram_read(icache_dram_read),
+        .dram_ready(icache_dram_ready),
+        .dram_rdata(icache_dram_rdata),
+        .dram_rvalid(icache_dram_rvalid)
+    );
+
+    // data cache
+
+    // cache arbiter
+    cache_arbiter cache_arbiter(
+        .*,
+        .icache_addr(icache_dram_addr),
+        .icache_read(icache_dram_read),
+        .icache_rdata(icache_dram_rdata),
+        .icache_rvalid(icache_dram_rvalid),
+        .icache_ready(icache_dram_ready),
+
+        // TODO: CHANGE ME
+        .dcache_addr('0),
+        .dcache_read('0),
+        .dcache_write('0),
+        .dcache_wdata('0),
+        .dcache_rdata(),
+        .dcache_rvalid(),
+        .dcache_ready()
+    );
+
+    // instruction queue
     fifo #(
         .WIDTH(64),
         .DEPTH(8)
