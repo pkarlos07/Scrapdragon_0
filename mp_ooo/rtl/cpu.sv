@@ -37,8 +37,8 @@ import rv32im_types::*;
     // logic                       dcache_resp;
 
     // ififo ports
-    logic   [63:0]              ififo_data_i;
-    logic   [63:0]              ififo_data_o;
+    logic   [64:0]              ififo_data_i;
+    logic   [64:0]              ififo_data_o;
     logic                       ififo_push;
     logic                       ififo_pop;
     logic                       ififo_full;
@@ -80,6 +80,8 @@ import rv32im_types::*;
     logic                       rob_empty;
     logic   [(ROB_BITS-1):0]    wb_rob_idx  [FUNCTIONAL_UNITS];
     logic                       wb_rob_done [FUNCTIONAL_UNITS];
+    logic   [31:0]              wb_rob_branch_target            [FUNCTIONAL_UNITS];
+    logic                       wb_rob_branch_taken             [FUNCTIONAL_UNITS];
     
     // decode ports
     stage_reg_t                 id_dp_instr;
@@ -103,8 +105,8 @@ import rv32im_types::*;
     rvfi_t                      wb_rvfi     [FUNCTIONAL_UNITS];
 
     // hazard signals
-    logic   flush, load_stall, br_fetch;
-    logic   [31:0]      br_fetch_addr;
+    logic   flush, load_stall, br_fetch, br_valid, br_prediction;
+    logic   [31:0]      br_fetch_addr, cm_br_target;
 
     assign load_stall = '0;
 
@@ -151,7 +153,7 @@ import rv32im_types::*;
 
     // instruction queue
     fifo #(
-        .WIDTH(64),
+        .WIDTH(65),
         .DEPTH(8)
     ) ififo (
         .*,
@@ -306,20 +308,22 @@ import rv32im_types::*;
         end
         if (!rst && rob_commit > '0) begin
             for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
-                // $display(
-                //     "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rob_full=%b prf_full=%b",
-                //     i,
-                //     rvfi_valid[i],
-                //     32'(rob_commit),
-                //     32'(order[i]),
-                //     32'(order_base),
-                //     cm_rob_entry[i].rvfi_data.pc_rdata,
-                //     rob.head_ptr,
-                //     rob.tail_ptr,
-                //     //cm_rob_entry[i].rvfi_data.inst,
-                //     rob_full,
-                //     prf_full
-                // );
+                if (rob_commit > i) begin
+                    $display(
+                        "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rob_full=%b prf_full=%b",
+                        i,
+                        rvfi_valid[i],
+                        32'(rob_commit),
+                        32'(order[i]),
+                        32'(order_base),
+                        cm_rob_entry[i].rvfi_data.pc_rdata,
+                        rob.head_ptr,
+                        rob.tail_ptr,
+                        //cm_rob_entry[i].rvfi_data.inst,
+                        rob_full,
+                        prf_full
+                    );
+                end
             end
         end
     end

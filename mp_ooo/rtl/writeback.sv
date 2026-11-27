@@ -10,17 +10,19 @@ import rv32im_types::*;
     input   logic                               flush,
 
     output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_wmask,
-    output  logic   [31:0]                      prf_rd_v    [FUNCTIONAL_UNITS],
-    output  logic   [(PRF_BITS-1):0]            prf_rd_s    [FUNCTIONAL_UNITS],
-    output  logic   [31:0]                      forwarding_broadcast_data    [FUNCTIONAL_UNITS],
-    output  logic   [(PRF_BITS-1):0]            forwarding_broadcast_addr    [FUNCTIONAL_UNITS],
+    output  logic   [31:0]                      prf_rd_v                        [FUNCTIONAL_UNITS],
+    output  logic   [(PRF_BITS-1):0]            prf_rd_s                        [FUNCTIONAL_UNITS],
+    output  logic   [31:0]                      forwarding_broadcast_data       [FUNCTIONAL_UNITS],
+    output  logic   [(PRF_BITS-1):0]            forwarding_broadcast_addr       [FUNCTIONAL_UNITS],
 
-    output  logic   [(ROB_BITS-1):0]            wb_rob_idx  [FUNCTIONAL_UNITS], // For setting ROB to done
-    output  logic                               wb_rob_done [FUNCTIONAL_UNITS],
+    output  logic   [(ROB_BITS-1):0]            wb_rob_idx                      [FUNCTIONAL_UNITS], // For setting ROB to done
+    output  logic                               wb_rob_done                     [FUNCTIONAL_UNITS],
+    output  logic   [31:0]                      wb_rob_branch_target            [FUNCTIONAL_UNITS],
+    output  logic                               wb_rob_branch_taken             [FUNCTIONAL_UNITS],
 
-    input   stage_reg_t                         fu_wb_instr                 [FUNCTIONAL_UNITS],
+    input   stage_reg_t                         fu_wb_instr                     [FUNCTIONAL_UNITS],
 
-    output  rvfi_t                              wb_rvfi                     [FUNCTIONAL_UNITS]
+    output  rvfi_t                              wb_rvfi                         [FUNCTIONAL_UNITS]
 );
 
     // always_ff @(posedge clk) begin
@@ -48,10 +50,15 @@ import rv32im_types::*;
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
             wb_rob_done[i] = '0;
             wb_rob_idx[i] = '0;
+            wb_rob_branch_target[i] = '0;
+            wb_rob_branch_taken[i]  = '0;
             wb_rvfi[i] = '0;
             if (!rst && fu_wb_instr[i].valid) begin
                 wb_rob_done[i] = '1;
                 wb_rob_idx[i] = fu_wb_instr[i].rob_addr;
+
+                wb_rob_branch_target[i] = fu_wb_instr[i].br_target;
+                wb_rob_branch_taken[i]  = fu_wb_instr[i].br_taken;
 
                 wb_rvfi[i].inst = fu_wb_instr[i].inst;
                 wb_rvfi[i].rs1_addr = fu_wb_instr[i].rs1_addr;

@@ -196,11 +196,14 @@ package rv32im_types;
     typedef struct packed {
         logic                       valid;
         logic                       done;
-        inst_type                   i_type;           
+        inst_type                   i_type;
+        logic                       branch; // is this a branch instruction? (NO DECODE IN COMMIT!)           
         logic   [4:0]               rd_aaddr;
         logic   [(PRF_BITS-1):0]    rd_paddr;
-        logic                       br_pred;
-        logic                       br_result;
+        logic               is_branch;
+        logic               br_prediction; // 1 for taken, 0 for not taken
+        logic   [31:0]      br_target; // jump (pc) addr
+        logic               br_taken; // 1 for taken, 0 for not taken
         rvfi_t                      rvfi_data;
     } rob_entry;
 

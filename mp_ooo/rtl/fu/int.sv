@@ -89,7 +89,7 @@ import rv32im_types::*;
 
         // branching logic
         fu_stage_next.br_taken = '0;
-        fu_stage_next.br_target = fu_stage_in.pc + 'd4;
+        fu_stage_next.br_target = '0;
         if (fu_stage_in.is_jump) begin
             fu_stage_next.br_taken = 1'b1;
             fu_stage_next.br_target = aluout & 32'hfffffffe;
