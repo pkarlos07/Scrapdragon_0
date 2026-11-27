@@ -14,7 +14,7 @@ import rv32im_types::*;
     output  logic   [31:0]      ufp_rdata,
     output  logic               ufp_resp,
 
-    // memory side signals, dfp -> downward facing port
+    // arbiter side signals, dfp -> downward facing port
     output  logic   [31:0]      dram_addr,
     output  logic               dram_read,
     input   logic               dram_ready,
