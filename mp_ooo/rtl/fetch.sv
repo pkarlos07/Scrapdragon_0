@@ -24,10 +24,10 @@ import rv32im_types::*;
 
     logic           stale_fetch;
 
-    assign fetch        = (ufp_resp) && !ififo_full && !stale_fetch;
-    assign inst_packet  = {br_prediction, ufp_rdata, pc};
+    assign fetch        = (icache_resp) && !ififo_full && !stale_fetch;
+    assign inst_packet  = {br_prediction, icache_rdata, pc};
 
-    assign ififo_push   = (!rst && ufp_resp && !ififo_full && !flush && !stale_fetch);
+    assign ififo_push   = (!rst && icache_resp && !ififo_full && !flush && !stale_fetch);
     assign ififo_data_i = inst_packet;
 
     // static
@@ -41,8 +41,8 @@ import rv32im_types::*;
             icache_addr        = 32'haaaaa000;
             icache_rmask       = 4'b0000;
         end else begin
-            ufp_rmask       = 4'b1111;
-            ufp_addr    = (fetch || br_fetch) ? pc_next : pc;
+            icache_rmask       = 4'b1111;
+            icache_addr    = (fetch || br_fetch) ? pc_next : pc;
         end
     end
 
@@ -50,15 +50,15 @@ import rv32im_types::*;
     // iterate pc
     always_ff @(posedge clk) begin
         // $display(
-        //         "FETCH   : flush=%b fetch=%b br_fetch=%b addr=%h br_fetch_addr=%h ufp_rdata=%h ufp_addr=%h ufp_resp=%b ififo_full=%b",
+        //         "FETCH   : flush=%b fetch=%b br_fetch=%b addr=%h br_fetch_addr=%h icache_rdata=%h icache_addr=%h icache_resp=%b ififo_full=%b",
         //         flush,
         //         fetch,
         //         br_fetch,
         //         pc,
         //         br_fetch_addr,
-        //         ufp_rdata,
-        //         ufp_addr,
-        //         ufp_resp,
+        //         icache_rdata,
+        //         icache_addr,
+        //         icache_resp,
         //         ififo_full
         //     );
         if (rst)
@@ -75,7 +75,7 @@ import rv32im_types::*;
         end else begin
             if (flush) begin
                 stale_fetch <= '1;
-            end else if (stale_fetch && ufp_resp) begin
+            end else if (stale_fetch && icache_resp) begin
                 stale_fetch <= '0;
             end
         end
