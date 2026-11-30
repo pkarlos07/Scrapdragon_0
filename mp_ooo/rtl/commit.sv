@@ -4,7 +4,8 @@ import rv32im_types::*;
     // input   logic       clk,
     //input   logic                       rst,
     
-    //input   logic                       rob_empty,
+    output   logic                       flush, br_valid,
+    output   logic  [31:0]                  cm_br_target,
 
     output  logic   [($clog2(COMMIT_WIDTH)):0]  rob_commit,
     input   rob_entry                           cm_rob_entry    [COMMIT_WIDTH],
@@ -16,7 +17,8 @@ import rv32im_types::*;
 
     // prf dealloc logic
     output  logic                       prf_dealloc             [COMMIT_WIDTH],
-    output  logic   [(PRF_BITS-1):0]    prf_old_paddr           [COMMIT_WIDTH]
+    output  logic   [(PRF_BITS-1):0]    prf_old_paddr           [COMMIT_WIDTH],
+    output  logic   [(PRF_BITS-1):0]    prf_aaddr_validate      [COMMIT_WIDTH]
 );
 
 always_comb begin
@@ -26,8 +28,12 @@ always_comb begin
         raaft_cm_we[i]         = '0;
         prf_dealloc[i]         = '0;
         prf_old_paddr[i]       = '0;
+        prf_aaddr_validate[i] = '0;
     end
     rob_commit          = '0;
+    flush               = '0;
+    cm_br_target        = '0;
+    br_valid            = '0;
     for (integer i=0; i<COMMIT_WIDTH; i++) begin // commit until we find a waiting instruction
         if (cm_rob_entry[i].done) begin
             rob_commit = rob_commit + 1'd1;
@@ -35,12 +41,19 @@ always_comb begin
             raaft_new_aaddr[i] = cm_rob_entry[i].rd_paddr;
             raaft_cm_we[i] = 1'b1;
             prf_old_paddr[i] = raaft_old_paddr[i];
+            prf_aaddr_validate[i] = cm_rob_entry[i].rd_paddr;
             prf_dealloc[i] = 1'b1;
+            if (cm_rob_entry[i].is_branch && (cm_rob_entry[i].br_prediction != cm_rob_entry[i].br_taken)) begin
+                // if we miss a branch
+                flush        = '1;
+                cm_br_target = cm_rob_entry[i].br_target;
+                br_valid     = '1;
+                break;
+            end
         end else begin
             break;
         end
     end
 end
-
 
 endmodule : s_commit

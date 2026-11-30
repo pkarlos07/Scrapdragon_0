@@ -7,6 +7,7 @@ import rv32im_types::*;
 (
     //input   logic               clk,
     input   logic                               rst,
+    input   logic                               flush,
 
     output  logic   [(BROADCAST_WIDTH-1):0]     prf_wmask,
     output  logic   [31:0]                      prf_rd_v    [BROADCAST_WIDTH],
@@ -14,8 +15,10 @@ import rv32im_types::*;
     output  logic   [31:0]                      forwarding_broadcast_data    [BROADCAST_WIDTH],
     output  logic   [(PRF_BITS-1):0]            forwarding_broadcast_addr    [BROADCAST_WIDTH],
 
-    output  logic   [(ROB_BITS-1):0]            wb_rob_idx  [FUNCTIONAL_UNITS], // For setting ROB to done
-    output  logic                               wb_rob_done [FUNCTIONAL_UNITS],
+    output  logic   [(ROB_BITS-1):0]            wb_rob_idx                      [FUNCTIONAL_UNITS], // For setting ROB to done
+    output  logic                               wb_rob_done                     [FUNCTIONAL_UNITS],
+    output  logic   [31:0]                      wb_rob_branch_target            [FUNCTIONAL_UNITS],
+    output  logic                               wb_rob_branch_taken             [FUNCTIONAL_UNITS],
 
     input   stage_reg_t                         fu_wb_instr                 [FUNCTIONAL_UNITS],
     input   stage_reg_t                         lsq_wb_instr,
@@ -48,10 +51,15 @@ import rv32im_types::*;
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
             wb_rob_done[i] = '0;
             wb_rob_idx[i] = '0;
+            wb_rob_branch_target[i] = '0;
+            wb_rob_branch_taken[i]  = '0;
             wb_rvfi[i] = '0;
             if (!rst && fu_wb_instr[i].valid) begin
                 wb_rob_done[i] = '1;
                 wb_rob_idx[i] = fu_wb_instr[i].rob_addr;
+
+                wb_rob_branch_target[i] = fu_wb_instr[i].br_target;
+                wb_rob_branch_taken[i]  = fu_wb_instr[i].br_taken;
 
                 wb_rvfi[i].inst = fu_wb_instr[i].inst;
                 wb_rvfi[i].rs1_addr = fu_wb_instr[i].rs1_addr;
@@ -65,7 +73,8 @@ import rv32im_types::*;
                     wb_rvfi[i].rd_wdata = fu_wb_instr[i].rd_v;
                 end
                 wb_rvfi[i].pc_rdata = fu_wb_instr[i].pc;
-                wb_rvfi[i].pc_wdata = fu_wb_instr[i].pc + 32'd4;
+                // we can assume the below since non-branch instructions will have br_taken set to 0
+                wb_rvfi[i].pc_wdata = (fu_wb_instr[i].br_taken) ? fu_wb_instr[i].br_target : fu_wb_instr[i].pc + 32'd4;
             end
         end
     end
@@ -73,7 +82,7 @@ import rv32im_types::*;
     // update prf
     always_comb begin
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
-            if (rst || !fu_wb_instr[i].valid) begin
+            if (rst || !fu_wb_instr[i].valid || flush) begin
                 prf_rd_v[i]     = 'x;
                 prf_rd_s[i]     = '0;
                 prf_wmask[i]    = '0;

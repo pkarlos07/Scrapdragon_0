@@ -7,6 +7,7 @@ import rv32im_types::*;
 (
     input   logic                       clk,
     input   logic                       rst,
+    input   logic                       flush,
 
     input   stage_reg_t                 id_dp_instr,
     output  stage_reg_t                 dp_is_instr [FUNCTIONAL_UNITS],
@@ -44,7 +45,7 @@ import rv32im_types::*;
     assign i_type = id_dp_instr.i_type;
 
     logic       dispatch_valid;
-    assign dispatch_valid = !rst && id_dp_instr.valid && !prf_full && !rob_full && !is_dp_full[i_type];
+    assign dispatch_valid = !rst && id_dp_instr.valid && !prf_full && !rob_full && !is_dp_full[i_type] && !flush;
     assign dispatch_stall = !rst && (prf_full || rob_full || is_dp_full[i_type]);
 
     always_comb begin
@@ -79,8 +80,8 @@ import rv32im_types::*;
             dp_rob_entry.i_type     = i_type;
             dp_rob_entry.rd_aaddr   = id_dp_instr.regf_we ? id_dp_instr.rd_addr : 5'd0; 
             dp_rob_entry.rd_paddr   = (id_dp_instr.regf_we && id_dp_instr.rd_addr != 5'd0) ? prf_new_paddr : '0;
-            dp_rob_entry.br_pred    = '0; 
-            dp_rob_entry.br_result  = '0;
+            dp_rob_entry.br_prediction  = id_dp_instr.br_prediction;
+            dp_rob_entry.is_branch  = id_dp_instr.is_jump || id_dp_instr.is_branch;
             rob_create_entry        = '1;
         end
     end

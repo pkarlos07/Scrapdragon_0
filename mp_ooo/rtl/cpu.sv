@@ -37,8 +37,8 @@ import rv32im_types::*;
     // logic                       dcache_resp;
 
     // ififo ports
-    logic   [63:0]              ififo_data_i;
-    logic   [63:0]              ififo_data_o;
+    logic   [64:0]              ififo_data_i;
+    logic   [64:0]              ififo_data_o;
     logic                       ififo_push;
     logic                       ififo_pop;
     logic                       ififo_full;
@@ -55,6 +55,7 @@ import rv32im_types::*;
     logic   [(PRF_BITS-1):0]    prf_new_paddr;
     logic                       prf_dealloc     [COMMIT_WIDTH];
     logic   [(PRF_BITS-1):0]    prf_old_paddr   [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    prf_aaddr_validate   [COMMIT_WIDTH];
     logic                       prf_full;
     
     // raaft ports
@@ -79,6 +80,8 @@ import rv32im_types::*;
     logic                       rob_empty;
     logic   [(ROB_BITS-1):0]    wb_rob_idx  [FUNCTIONAL_UNITS];
     logic                       wb_rob_done [FUNCTIONAL_UNITS];
+    logic   [31:0]              wb_rob_branch_target            [FUNCTIONAL_UNITS];
+    logic                       wb_rob_branch_taken             [FUNCTIONAL_UNITS];
     
     // decode ports
     stage_reg_t                 id_dp_instr;
@@ -102,13 +105,10 @@ import rv32im_types::*;
     rvfi_t                      wb_rvfi     [FUNCTIONAL_UNITS];
 
     // hazard signals
-    logic   flush, load_stall, br_fetch;
-    logic   [31:0]      br_fetch_addr;
+    logic   flush, load_stall, br_fetch, br_valid, br_prediction;
+    logic   [31:0]      br_fetch_addr, cm_br_target;
 
-    assign flush = '0;
     assign load_stall = '0;
-    assign br_fetch = '0;
-    assign br_fetch_addr = '0;
 
     // --- CPU Modules ---
 
@@ -153,10 +153,11 @@ import rv32im_types::*;
 
     // instruction queue
     fifo #(
-        .WIDTH(64),
+        .WIDTH(65),
         .DEPTH(8)
     ) ififo (
         .*,
+        .rst(rst || flush),
         .data_i(ififo_data_i),
         .data_o(ififo_data_o),
         .push(ififo_push),
@@ -182,7 +183,8 @@ import rv32im_types::*;
         .alloc(prf_alloc),
         .new_paddr(prf_new_paddr),
         .dealloc(prf_dealloc),
-        .old_paddr(prf_old_paddr)
+        .old_paddr(prf_old_paddr),
+        .aaddr_validate(prf_aaddr_validate)
     );
 
     // register aliasing architectural file table (or something idk)
@@ -209,8 +211,11 @@ import rv32im_types::*;
     );
 
     lsq (
-        .*,
+        .*
+    );
         
+    s_branch s_branch_predictor (
+        .*
     );
 
     // Pipeline Stages
@@ -305,24 +310,27 @@ import rv32im_types::*;
                 order_base <= order_base + 64'(rob_commit);
             end
         end
-        if (!rst && rob_commit > '0) begin
-            for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
-                // $display(
-                //     "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rob_full=%b prf_full=%b",
-                //     i,
-                //     rvfi_valid[i],
-                //     32'(rob_commit),
-                //     32'(order[i]),
-                //     32'(order_base),
-                //     cm_rob_entry[i].rvfi_data.pc_rdata,
-                //     rob.head_ptr,
-                //     rob.tail_ptr,
-                //     //cm_rob_entry[i].rvfi_data.inst,
-                //     rob_full,
-                //     prf_full
-                // );
-            end
-        end
+        // if (!rst && rob_commit > '0) begin
+        //     for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
+        //         if (32'(rob_commit) > i) begin
+        //             $display(
+        //                 "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rd_v=%h rd_s=%d paddr=%d",
+        //                 i,
+        //                 rvfi_valid[i],
+        //                 32'(rob_commit),
+        //                 32'(order[i]),
+        //                 32'(order_base),
+        //                 cm_rob_entry[i].rvfi_data.pc_rdata,
+        //                 rob.head_ptr,
+        //                 rob.tail_ptr,
+        //                 //cm_rob_entry[i].rvfi_data.inst,
+        //                 cm_rob_entry[i].rvfi_data.rd_wdata,
+        //                 cm_rob_entry[i].rvfi_data.rd_addr,
+        //                 cm_rob_entry[i].rd_paddr
+        //             );
+        //         end
+        //     end
+        // end
     end
     
 endmodule : cpu

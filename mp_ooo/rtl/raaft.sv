@@ -4,6 +4,7 @@ import rv32im_types::*;
     input   logic                       clk,
     input   logic                       rst,
     input   logic                       raaft_dp_we,
+    input   logic                       flush,
 
     // Dispatch ports   
     input   logic   [4:0]               dp_rd_addr,
@@ -30,23 +31,33 @@ import rv32im_types::*;
 
     // write new data
     always_ff @(posedge clk) begin
+        // $display( "RAAFT: aaddr[9]=%d paddr[9]=%d",
+        //     data[9].aaddr,
+        //     data[9].paddr
+        // );
         if (rst) begin
             for (integer i = 0; i < 32; i++) begin
                 data[i]                     <= '0;
                 data[i].valid               <= '1;
             end
         end else begin
-            for (integer i=0; i<COMMIT_WIDTH; i++) begin
-                if (raaft_cm_we[i] && (cm_rd_addr[i] != 5'd0)) begin
-                    data[cm_rd_addr[i]].valid      <= 1'b1;
-                    data[cm_rd_addr[i]].aaddr      <= new_aaddr[i];
-                end
-            end
             if (raaft_dp_we && (dp_rd_addr != 5'd0)) begin
                 data[dp_rd_addr].valid      <= '0;
                 data[dp_rd_addr].paddr      <= new_paddr;
             end
-            
+            for (integer i = 0; i < 32; i++) begin
+                if (flush) begin
+                    data[i].paddr           <= data[i].aaddr;
+                end
+            end
+            for (integer i=0; i<COMMIT_WIDTH; i++) begin
+                if (raaft_cm_we[i] && (cm_rd_addr[i] != 5'd0)) begin
+                    data[cm_rd_addr[i]].valid      <= 1'b1;
+                    data[cm_rd_addr[i]].aaddr      <= new_aaddr[i];
+                    if (flush) // if we commit during a flush, it's still valid
+                        data[cm_rd_addr[i]].paddr  <= new_aaddr[i];
+                end
+            end
         end
     end
 

@@ -28,6 +28,13 @@ module fifo
     assign next_re_pop = (next_re == DEPTH_LOG2'(DEPTH - 1'd1)) ? '0 : DEPTH_LOG2'(next_re + 1'd1);
 
     always_ff @(posedge clk) begin
+        // $display(
+        //         "IFIFO   : next_wr=%h next_re=%h push=%b pop=%b",
+        //         next_wr,
+        //         next_re,
+        //         push,
+        //         pop
+        //     );
         if (rst) begin
             next_wr         <= '0;
             next_re         <= '0;

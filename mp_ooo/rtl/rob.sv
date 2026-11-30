@@ -6,15 +6,18 @@ import rv32im_types::*;
 (
     input   logic                   clk,
     input   logic                   rst,
+    input   logic                   flush,
     
     input   logic [(ROB_BITS-1):0]  wb_rob_idx      [WPORTS],       // For setting ROB to done
     input   logic                   wb_rob_done     [WPORTS],
     input   rvfi_t                  wb_rvfi         [WPORTS],
+    input  logic   [31:0]           wb_rob_branch_target            [WPORTS],
+    input  logic                    wb_rob_branch_taken             [WPORTS],
 
     input   rob_entry               dp_rob_entry,                   // Entry created by dispatch
     input   logic                   rob_create_entry,               // Signal from dp to create rob entry
 
-    input   logic [($clog2(COMMIT_WIDTH)):0]  rob_commit,           // [Integer] How many entries should be committed this cycle? (one extra bit since we need to represent 0)
+    input   logic [($clog2(COMMIT_WIDTH)):0]    rob_commit,         // [Integer] How many entries should be committed this cycle? (one extra bit since we need to represent 0)
     output  rob_entry               cm_rob_entry    [COMMIT_WIDTH], // peek at what the first COMMIT_WIDTH instructions are in the ROB
 
     output  logic [(ROB_BITS-1):0]  rob_idx,                        // Created entry idx to attach to instr packet
@@ -25,21 +28,20 @@ import rv32im_types::*;
     rob_entry                   data            [ROB_SIZE];     
     logic   [(ROB_BITS-1):0]    head_ptr;                           // Points to next entry to commit
     logic   [(ROB_BITS-1):0]    tail_ptr;                           // Points to next avaliable
-    logic   [(ROB_BITS-1):0]    next_head_ptr   [COMMIT_WIDTH+1];     // head_ptr+0 = next_head_ptr[0], head_ptr+1 = next_head_ptr[1], etc
-    logic   [(ROB_BITS-1):0]    next_tail_ptr;                      // same as above but is currently 1 entry because superscalar
+    logic   [(ROB_BITS-1):0]    next_head_ptr   [COMMIT_WIDTH+1];   // head_ptr+0 = next_head_ptr[0], head_ptr+1 = next_head_ptr[1], etc
+    logic   [(ROB_BITS-1):0]    next_tail_ptr   [COMMIT_WIDTH+1];   // same as above (most entries get optimized out)
 
     assign rob_empty    = (tail_ptr == head_ptr);
-    assign rob_full     = (next_tail_ptr == head_ptr);
+    assign rob_full     = (next_tail_ptr[1] == head_ptr);
 
     always_comb begin
         next_head_ptr[0] = head_ptr;
-        next_tail_ptr    = (tail_ptr == ROB_BITS'(ROB_SIZE - 1'd1))
-                     ? '0 : tail_ptr + 1'd1;
+        next_tail_ptr[0] = tail_ptr;
         for (integer unsigned i = 1; i < unsigned'(COMMIT_WIDTH+1); i++) begin
             next_head_ptr[i] = (next_head_ptr[i - 1] == ROB_BITS'(ROB_SIZE - 1'd1))
                      ? '0 : head_ptr + ROB_BITS'(i);
-            //next_tail_ptr[i] = (next_tail_ptr[i-1] == ROB_BITS'(ROB_SIZE - 1))
-            //         ? '0 : tail_ptr + ROB_BITS'(i+1);
+            next_tail_ptr[i] = (next_tail_ptr[i - 1] == ROB_BITS'(ROB_SIZE - 1'd1))
+                     ? '0 : tail_ptr + ROB_BITS'(i);
         end
     end
 
@@ -81,8 +83,10 @@ import rv32im_types::*;
             //  marking as correct from writeback:
             for (integer unsigned i=0; i<WPORTS; i++) begin
                 if (wb_rob_done[i]) begin
-                    data[wb_rob_idx[i]].done <= 1'b1;
-                    data[wb_rob_idx[i]].rvfi_data <= wb_rvfi[i];
+                    data[wb_rob_idx[i]].done        <= 1'b1;
+                    data[wb_rob_idx[i]].rvfi_data   <= wb_rvfi[i];
+                    data[wb_rob_idx[i]].br_target   <= wb_rob_branch_target[i];
+                    data[wb_rob_idx[i]].br_taken    <= wb_rob_branch_taken[i];
                 end
             end
 
@@ -90,23 +94,14 @@ import rv32im_types::*;
             if (rob_create_entry && !rob_full) begin
                 data[tail_ptr]  <= dp_rob_entry;
                 data[tail_ptr].done <= '0;
-                tail_ptr        <= next_tail_ptr;
+                tail_ptr        <= next_tail_ptr[1];
             end
-            /*if (!rob_full && rob_create_entry) begin
-                data[tail_ptr]  <= dp_rob_entry;
-                data[tail_ptr].done <= '0;
-                tail_ptr        <= next_tail_ptr;
+
+            // if we flush, overwrite the tail ptr to be at the index of the last valid instruction
+            //   we get the index of the last valid instruction as head+(commits this cycle)
+            if (flush) begin
+                tail_ptr        <= next_head_ptr[rob_commit];
             end
-            if (rob_commit && !rob_empty) begin
-                head_ptr        <= next_head_ptr;
-            end
-            // set as many as FU instructions as done
-            for (integer i = 0; i < WPORTS; i++) begin
-                if (wb_rob_done[i]) begin
-                    data[wb_rob_idx[i]].done <= 1'b1;
-                    data[wb_rob_idx[i]].rvfi_data <= wb_rvfi[i];
-                end
-            end*/
         end
     end
 
