@@ -16,8 +16,8 @@ import rv32im_types::*;
 );
 
     parameter RESERVATION_DEPTH = 8;
-    parameter FUNCTIONAL_UNITS = 3;
-    parameter PRF_WPORTS = FUNCTIONAL_UNITS;
+    parameter FUNCTIONAL_UNITS = 4;
+    parameter PRF_WPORTS = FUNCTIONAL_UNITS + 1; // add one for LSQ
 
     // icache ports
     logic   [31:0]      icache_addr;
@@ -206,6 +206,11 @@ import rv32im_types::*;
         .WPORTS(FUNCTIONAL_UNITS)
     ) rob (
         .*
+    );
+
+    lsq (
+        .*,
+        
     );
 
     // Pipeline Stages

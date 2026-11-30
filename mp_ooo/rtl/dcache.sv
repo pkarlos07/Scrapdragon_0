@@ -247,7 +247,7 @@ import rv32im_types::*;
                 rmask               <= ufp_rmask;
                 wmask               <= ufp_wmask;
                 wdata               <= ufp_wdata;
-            end else if (ufp_resp) begin // store hit
+            end else if (ufp_resp) begin // finish hit
                 rmask               <= '0;
                 wmask               <= '0;
             end

@@ -1,25 +1,26 @@
 module s_writeback
 import rv32im_types::*;
 #(
-    parameter BROADCAST_WIDTH = 4,
-    parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
+    parameter FUNCTIONAL_UNITS  = 4,
+    parameter BROADCAST_WIDTH   = FUNCTIONAL_UNITS + 1 // need additional port for LSQ
 )
 (
     //input   logic               clk,
     input   logic                               rst,
 
-    output  logic   [(FUNCTIONAL_UNITS-1):0]    prf_wmask,
-    output  logic   [31:0]                      prf_rd_v    [FUNCTIONAL_UNITS],
-    output  logic   [(PRF_BITS-1):0]            prf_rd_s    [FUNCTIONAL_UNITS],
-    output  logic   [31:0]                      forwarding_broadcast_data    [FUNCTIONAL_UNITS],
-    output  logic   [(PRF_BITS-1):0]            forwarding_broadcast_addr    [FUNCTIONAL_UNITS],
+    output  logic   [(BROADCAST_WIDTH-1):0]     prf_wmask,
+    output  logic   [31:0]                      prf_rd_v    [BROADCAST_WIDTH],
+    output  logic   [(PRF_BITS-1):0]            prf_rd_s    [BROADCAST_WIDTH],
+    output  logic   [31:0]                      forwarding_broadcast_data    [BROADCAST_WIDTH],
+    output  logic   [(PRF_BITS-1):0]            forwarding_broadcast_addr    [BROADCAST_WIDTH],
 
     output  logic   [(ROB_BITS-1):0]            wb_rob_idx  [FUNCTIONAL_UNITS], // For setting ROB to done
     output  logic                               wb_rob_done [FUNCTIONAL_UNITS],
 
     input   stage_reg_t                         fu_wb_instr                 [FUNCTIONAL_UNITS],
+    input   stage_reg_t                         lsq_wb_instr,
 
-    output  rvfi_t                              wb_rvfi                     [FUNCTIONAL_UNITS]
+    output  rvfi_t                              wb_rvfi                     [BROADCAST_WIDTH]
 );
 
     // always_ff @(posedge clk) begin

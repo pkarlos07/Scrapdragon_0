@@ -5,6 +5,8 @@ package rv32im_types;
     localparam PRF_BITS = $clog2(PRF_SIZE);
     localparam ROB_SIZE = 64;
     localparam ROB_BITS = $clog2(ROB_SIZE);
+    localparam LSQ_SIZE = 64;
+    localparam LSQ_BITS = $clog2(LSQ_SIZE)
     localparam COMMIT_WIDTH = 4;
 
     typedef enum logic {
@@ -203,6 +205,14 @@ package rv32im_types;
         logic                       br_result;
         rvfi_t                      rvfi_data;
     } rob_entry;
+
+    typedef struct packed {
+        logic   [31:0]              addr;
+        logic   [31:0]              wdata;
+        logic   [3:0]               rmask;
+        logic   [3:0]               wmask;
+        logic   [(PRF_BITS-1):0]    rd_paddr;
+    } lsq_entry;
 
     typedef struct packed {
         // From CPU
