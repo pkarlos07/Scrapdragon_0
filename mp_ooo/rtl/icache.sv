@@ -17,10 +17,9 @@ import rv32im_types::*;
     // arbiter side signals, dfp -> downward facing port
     output  logic   [31:0]      dram_addr,
     output  logic               dram_read,
-    input   logic               dram_ready,
-
     input   logic   [255:0]     dram_rdata,
-    input   logic               dram_rvalid
+    input   logic               dram_rvalid,
+    input   logic               dram_ready
 );
     // input registers
     logic   [3:0]       rmask;
@@ -33,9 +32,6 @@ import rv32im_types::*;
     assign off = addr[4:0];
     assign set = addr[8:5];
     assign tag = addr[31:9];
-
-    logic               pending_request;
-    logic               accept_request;
 
     // per-way outputs
     logic   [255:0]     data_out    [NUM_WAYS];
@@ -61,7 +57,8 @@ import rv32im_types::*;
     logic   [(WAY_BITS-1):0]    victim_way;
     logic   [(WAY_BITS-1):0]    victim_way_reg;
 
-
+    logic               pending_request;
+    logic               accept_request;
     assign accept_request = !rst && !pending_request && (!(|rmask) || hit);
 
     logic   [3:0]      set_reg;
@@ -137,7 +134,7 @@ import rv32im_types::*;
                 // hit so combinationally assign output
                 ufp_resp        = '1;
                 update_plru     = '1;
-                ufp_rdata   = data_out[hit_way][addr[4:2]*32 +: 32];
+                ufp_rdata       = data_out[hit_way][addr[4:2]*32 +: 32];
             end else begin // Stage 2: Receive data from dram, set into cache
                 // clean miss, send memory request
                 dram_addr       = {addr[31:5], 5'b0};
@@ -145,8 +142,9 @@ import rv32im_types::*;
             end
         end
 
+        // output values and update cache
         if (!rst && pending_request && dram_rvalid) begin
-            data_din                    = dram_rdata;;
+            data_din                    = dram_rdata;
             data_web[victim_way_reg]    = '0;
             
             tag_din                     = addr[31:9];
@@ -190,11 +188,11 @@ import rv32im_types::*;
                 addr                <= ufp_addr;
                 rmask               <= ufp_rmask;
             end
-            if (dram_read && dram_ready) begin
+            if (dram_read && dram_ready) begin // miss, start pending request
                 pending_request     <= '1;
                 victim_way_reg      <= victim_way;
             end 
-            if (dram_rvalid && pending_request) begin
+            if (dram_rvalid && pending_request) begin // finish pending request
                 pending_request     <= '0;
                 rmask               <= '0;
             end
