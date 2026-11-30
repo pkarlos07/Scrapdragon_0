@@ -92,8 +92,8 @@ import rv32im_types::*;
             dp_is_valid[i]              <= '0;
         end
         // $display(
-        //         "DISPATCH: dispatch_valid=%b rs_full=%b prf_full=%b rob_full=%b addr=%h",
-        //         dispatch_valid,
+        //         "DISPATCH: dispatch_stall=%b rs_full=%b prf_full=%b rob_full=%b addr=%h",
+        //         dispatch_stall,
         //         is_dp_full[i_type],
         //         prf_full,
         //         rob_full,

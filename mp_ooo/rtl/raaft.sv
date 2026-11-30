@@ -31,10 +31,10 @@ import rv32im_types::*;
 
     // write new data
     always_ff @(posedge clk) begin
-        // $display( "RAAFT: aaddr[30]=%d paddr[30]=%d",
-        //     data[30].aaddr,
-        //     data[30].paddr
-        // );
+        $display( "RAAFT: aaddr[9]=%d paddr[9]=%d",
+            data[9].aaddr,
+            data[9].paddr
+        );
         if (rst) begin
             for (integer i = 0; i < 32; i++) begin
                 data[i]                     <= '0;

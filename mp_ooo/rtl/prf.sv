@@ -76,6 +76,8 @@ import rv32im_types::*;
         if (rst) begin
             used_bitmap                 <= '0;
             used_bitmap[0]              <= '1;
+            aaddr_bitmap                <= '0;
+            aaddr_bitmap[0]             <= '1;
         end else begin
             if (alloc && !full)
                 used_bitmap[new_paddr]  <= '1;
@@ -92,10 +94,12 @@ import rv32im_types::*;
                 end
             end
         end
-        // $display( "PRF: prf[51]=%h prf[32]=%h",
-        //     data[51].value,
-        //     data[32].value
-        // );
+        $display( "PRF: prf[61]=%h used_bitmap[61]=%b aaddr_bitmap[61]=%b aaddr_validate[0]=%d",
+            data[61].value,
+            used_bitmap[61],
+            aaddr_bitmap[61],
+            aaddr_validate[0]
+        );
     end
 
     // read logic

@@ -28,6 +28,7 @@ always_comb begin
         raaft_cm_we[i]         = '0;
         prf_dealloc[i]         = '0;
         prf_old_paddr[i]       = '0;
+        prf_aaddr_validate[i] = '0;
     end
     rob_commit          = '0;
     flush               = '0;

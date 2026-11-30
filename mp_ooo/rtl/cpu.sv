@@ -309,21 +309,21 @@ import rv32im_types::*;
         if (!rst && rob_commit > '0) begin
             for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
                 if (32'(rob_commit) > i) begin
-                    // $display(
-                    //     "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rd_v=%h rd_s=%d paddr=%d",
-                    //     i,
-                    //     rvfi_valid[i],
-                    //     32'(rob_commit),
-                    //     32'(order[i]),
-                    //     32'(order_base),
-                    //     cm_rob_entry[i].rvfi_data.pc_rdata,
-                    //     rob.head_ptr,
-                    //     rob.tail_ptr,
-                    //     //cm_rob_entry[i].rvfi_data.inst,
-                    //     cm_rob_entry[i].rvfi_data.rd_wdata,
-                    //     cm_rob_entry[i].rvfi_data.rd_addr,
-                    //     cm_rob_entry[i].rd_paddr
-                    // );
+                    $display(
+                        "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rd_v=%h rd_s=%d paddr=%d",
+                        i,
+                        rvfi_valid[i],
+                        32'(rob_commit),
+                        32'(order[i]),
+                        32'(order_base),
+                        cm_rob_entry[i].rvfi_data.pc_rdata,
+                        rob.head_ptr,
+                        rob.tail_ptr,
+                        //cm_rob_entry[i].rvfi_data.inst,
+                        cm_rob_entry[i].rvfi_data.rd_wdata,
+                        cm_rob_entry[i].rvfi_data.rd_addr,
+                        cm_rob_entry[i].rd_paddr
+                    );
                 end
             end
         end
