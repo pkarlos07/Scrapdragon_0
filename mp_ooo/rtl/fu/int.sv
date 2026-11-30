@@ -93,17 +93,20 @@ import rv32im_types::*;
         if (fu_stage_in.is_jump) begin
             fu_stage_next.br_taken = 1'b1;
             fu_stage_next.br_target = aluout & 32'hfffffffe;
+            fu_stage_next.rd_v = fu_stage_in.pc + 'd4;
         end else if (fu_stage_in.is_branch) begin
             fu_stage_next.br_taken = br_en;
-            fu_stage_next.br_target = aluout;
+            fu_stage_next.br_target = (br_en) ? fu_stage_in.pc + fu_stage_in.imm : fu_stage_in.pc + 'd4;
         end
     end
     
     always_ff @(posedge clk) begin
         // $display(
-        //         "INT: pc_in=%h pc_out=%h",
+        //         "INT: pc_in=%h br_target=%h a=%h b=%h",
         //         fu_stage_in.pc,
-        //         fu_stage_out.pc
+        //         fu_stage_next.br_target,
+        //         a,
+        //         b
         //     );
         if (rst || flush) begin
             // reset or flush instruction case

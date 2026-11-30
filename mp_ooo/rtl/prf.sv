@@ -92,6 +92,10 @@ import rv32im_types::*;
                 end
             end
         end
+        // $display( "PRF: prf[51]=%h prf[32]=%h",
+        //     data[51].value,
+        //     data[32].value
+        // );
     end
 
     // read logic

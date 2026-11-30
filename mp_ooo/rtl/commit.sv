@@ -35,13 +35,6 @@ always_comb begin
     br_valid            = '0;
     for (integer i=0; i<COMMIT_WIDTH; i++) begin // commit until we find a waiting instruction
         if (cm_rob_entry[i].done) begin
-            if (cm_rob_entry[i].is_branch && (cm_rob_entry[i].br_prediction != cm_rob_entry[i].br_taken)) begin
-                // if we miss a branch
-                flush        = '1;
-                cm_br_target = cm_rob_entry[i].br_target;
-                br_valid     = '1;
-                break;
-            end
             rob_commit = rob_commit + 1'd1;
             raaft_cm_rd_addr[i] = cm_rob_entry[i].rd_aaddr;
             raaft_new_aaddr[i] = cm_rob_entry[i].rd_paddr;
@@ -49,6 +42,13 @@ always_comb begin
             prf_old_paddr[i] = raaft_old_paddr[i];
             prf_aaddr_validate[i] = cm_rob_entry[i].rd_paddr;
             prf_dealloc[i] = 1'b1;
+            if (cm_rob_entry[i].is_branch && (cm_rob_entry[i].br_prediction != cm_rob_entry[i].br_taken)) begin
+                // if we miss a branch
+                flush        = '1;
+                cm_br_target = cm_rob_entry[i].br_target;
+                br_valid     = '1;
+                break;
+            end
         end else begin
             break;
         end

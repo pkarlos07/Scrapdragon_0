@@ -72,7 +72,8 @@ import rv32im_types::*;
                     wb_rvfi[i].rd_wdata = fu_wb_instr[i].rd_v;
                 end
                 wb_rvfi[i].pc_rdata = fu_wb_instr[i].pc;
-                wb_rvfi[i].pc_wdata = fu_wb_instr[i].pc + 32'd4;
+                // we can assume the below since non-branch instructions will have br_taken set to 0
+                wb_rvfi[i].pc_wdata = (fu_wb_instr[i].br_taken) ? fu_wb_instr[i].br_target : fu_wb_instr[i].pc + 32'd4;
             end
         end
     end

@@ -2,7 +2,7 @@ module s_decode
 import rv32im_types::*;
 (
     input   logic               clk,
-    input   logic               rst,
+    input   logic               rst, flush,
 
     input   logic   [64:0]      ififo_data_o,
     output  logic               ififo_pop,
@@ -13,10 +13,9 @@ import rv32im_types::*;
 
     output  stage_reg_t         id_dp_instr
 );
-    logic   mem_wait, load_stall, flush;
+    logic   mem_wait, load_stall;
     assign mem_wait = 1'b0;
     assign load_stall = dispatch_stall;
-    assign flush = 1'b0;
 
     logic   [31:0]      inst;
     logic   [31:0]      pc;
@@ -173,9 +172,10 @@ import rv32im_types::*;
     // update stage register
     always_ff @(posedge clk) begin
         // $display(
-        //         "DECODE  : dispatch_stall=%b addr=%h",
+        //         "DECODE  : dispatch_stall=%b addr=%h addr_out=%h",
         //         dispatch_stall,
-        //         pc
+        //         pc,
+        //         id_dp_instr.pc
         //     );
         if (rst || flush) begin
             // reset or flush instruction case
