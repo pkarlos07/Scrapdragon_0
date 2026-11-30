@@ -49,18 +49,18 @@ import rv32im_types::*;
 
     // iterate pc
     always_ff @(posedge clk) begin
-        $display(
-                "FETCH   : flush=%b fetch=%b br_fetch=%b addr=%h br_fetch_addr=%h ufp_rdata=%h ufp_addr=%h ufp_resp=%b ififo_full=%b",
-                flush,
-                fetch,
-                br_fetch,
-                pc,
-                br_fetch_addr,
-                ufp_rdata,
-                ufp_addr,
-                ufp_resp,
-                ififo_full
-            );
+        // $display(
+        //         "FETCH   : flush=%b fetch=%b br_fetch=%b addr=%h br_fetch_addr=%h ufp_rdata=%h ufp_addr=%h ufp_resp=%b ififo_full=%b",
+        //         flush,
+        //         fetch,
+        //         br_fetch,
+        //         pc,
+        //         br_fetch_addr,
+        //         ufp_rdata,
+        //         ufp_addr,
+        //         ufp_resp,
+        //         ififo_full
+        //     );
         if (rst)
             pc      <= 32'haaaaa000;
         else if (fetch || br_fetch)

@@ -85,21 +85,25 @@ import rv32im_types::*;
                 used_bitmap <= aaddr_bitmap;
             end
             for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-                if (dealloc[i] && !empty && old_paddr[i] != '0) begin
-                    used_bitmap[old_paddr[i]]       <= '0;
-                    aaddr_bitmap[old_paddr[i]]      <= '0;
+                if (dealloc[i] && !empty) begin
+                    if (old_paddr[i] != '0) begin // never invalidate x0
+                        used_bitmap[old_paddr[i]]       <= '0;
+                        aaddr_bitmap[old_paddr[i]]      <= '0;
+                    end
                     aaddr_bitmap[aaddr_validate[i]]  <= 1'b1;
                     if (flush)
                         used_bitmap[aaddr_validate[i]] <= 1'b1; // if we commit and flush on the same cycle, make sure used_bitmap is accurate
                 end
             end
         end
-        $display( "PRF: prf[61]=%h used_bitmap[61]=%b aaddr_bitmap[61]=%b aaddr_validate[0]=%d",
-            data[61].value,
-            used_bitmap[61],
-            aaddr_bitmap[61],
-            aaddr_validate[0]
-        );
+        // $display( "PRF: prf[61]=%h used_bitmap[61]=%b aaddr_bitmap[61]=%b aaddr_validate[0]=%d, empty=%b old_paddr[0]=%d",
+        //     data[61].value,
+        //     used_bitmap[61],
+        //     aaddr_bitmap[61],
+        //     aaddr_validate[0],
+        //     empty,
+        //     old_paddr[0]
+        // );
     end
 
     // read logic
