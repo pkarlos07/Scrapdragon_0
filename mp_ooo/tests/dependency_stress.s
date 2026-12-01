@@ -26186,6 +26186,210 @@ final_live_register_consumers:
     xor     x31, x31, x29    # 26146: x31=0xbb1bbb44
     xor     x31, x31, x30    # 26147: x31=0xbb1dce20
 
+
+# ==============================================================================
+# AUIPC: PC-relative addressing and RAW hazards
+# ==============================================================================
+auipc_tests:
+    # Basic AUIPC with positive, zero, and max upper immediates
+    auipc   x1, 0               # x1 = PC
+    auipc   x2, 1               # x2 = (PC + 4) + 0x1000
+    sub     x3, x2, x1          # x3 = 0x00001004
+    auipc   x4, 0x000ff         # x4 = PC + 0x000ff000
+    auipc   x5, 0xfffff         # x5 = PC - 0x1000 (sign-extended 20-bit imm)
+    sub     x6, x4, x5          # x6 = 0x00100000 - 4 = 0x000ffffc
+
+    # Back-to-back RAW from AUIPC into ALU and shift
+    auipc   x7, 0
+    addi    x8, x7, 16
+    xor     x9, x8, x7
+    srai    x10, x7, 2
+
+    # Compute base address of scratchpad in .data using real AUIPC + ADDI
+.Lauipc_scratch_base:
+    auipc   x28, %pcrel_hi(scratch_mem)
+    addi    x28, x28, %pcrel_lo(.Lauipc_scratch_base)
+
+# ==============================================================================
+# LOADS & STORES: widths, sign/zero extension, forwarding, and LSQ hazards
+# ==============================================================================
+load_store_tests:
+    # Build known pattern in x1 = 0x89abcdef, x2 = 0x01234567
+    addi    x1, x0, 0x89
+    slli    x1, x1, 8
+    ori     x1, x1, 0xab
+    slli    x1, x1, 8
+    ori     x1, x1, 0xcd
+    slli    x1, x1, 8
+    ori     x1, x1, 0xef        # x1 = 0x89abcdef
+
+    addi    x2, x0, 0x01
+    slli    x2, x2, 8
+    ori     x2, x2, 0x23
+    slli    x2, x2, 8
+    ori     x2, x2, 0x45
+    slli    x2, x2, 8
+    ori     x2, x2, 0x67        # x2 = 0x01234567
+
+    # 1. Word store -> full and sub-word loads (sign vs zero extension)
+    sw      x1, 0(x28)
+    lw      x3, 0(x28)          # 0x89abcdef
+    lh      x4, 0(x28)          # 0xffffcdef (sign-extended)
+    lhu     x5, 0(x28)          # 0x0000cdef (zero-extended)
+    lh      x6, 2(x28)          # 0xffff89ab
+    lhu     x7, 2(x28)          # 0x000089ab
+    lb      x8, 0(x28)          # 0xffffffef
+    lbu     x9, 0(x28)          # 0x000000ef
+    lb      x10, 1(x28)         # 0xffffffcd
+    lbu     x11, 1(x28)         # 0x000000cd
+    lb      x12, 2(x28)         # 0xffffffab
+    lbu     x13, 2(x28)         # 0x000000ab
+    lb      x14, 3(x28)         # 0xffffff89
+    lbu     x15, 3(x28)         # 0x00000089
+
+    # 2. Sub-word stores (sb/sh) overwriting parts of a word -> word load
+    sw      x2, 4(x28)          # mem[4..7] = 0x01234567
+    sb      x1, 4(x28)          # mem[4] = 0xef -> 0x012345ef
+    sh      x1, 6(x28)          # mem[6..7] = 0xcdef -> 0xcdef45ef
+    lw      x16, 4(x28)         # 0xcdef45ef
+
+    # 3. Negative offsets and base-register RAW from slow producer (div/mul)
+    addi    x29, x28, 64        # x29 = scratch_mem + 64
+    sw      x16, -4(x29)        # mem[60] = 0xcdef45ef
+    lw      x17, -4(x29)        # 0xcdef45ef
+
+    addi    x18, x0, 16
+    addi    x19, x0, 4
+    div     x20, x18, x19       # x20 = 4 (slow producer)
+    add     x21, x28, x20       # address depends on div
+    sw      x1, 8(x21)          # store to scratch_mem + 12
+    lw      x22, 12(x28)        # load from same address via different base reg
+
+    # 4. Store-to-load forwarding + WAW/WAR on same memory address
+    addi    x23, x0, 0x11
+    addi    x24, x0, 0x22
+    sw      x23, 16(x28)
+    lw      x25, 16(x28)        # must see 0x11
+    sw      x24, 16(x28)        # WAW to mem[16]
+    lw      x26, 16(x28)        # must see 0x22
+    add     x27, x25, x26       # 0x33
+
+    # 5. Cache-line / set-index stride (32B / 64B strides across 256B scratchpad)
+    sw      x1, 0(x28)
+    sw      x2, 32(x28)
+    sw      x3, 64(x28)
+    sw      x16, 96(x28)
+    sw      x22, 128(x28)
+    sw      x27, 160(x28)
+    lw      x30, 0(x28)
+    lw      x31, 32(x28)
+    xor     x30, x30, x31
+    lw      x31, 64(x28)
+    xor     x30, x30, x31
+    lw      x31, 96(x28)
+    xor     x30, x30, x31
+    lw      x31, 128(x28)
+    xor     x30, x30, x31
+    lw      x31, 160(x28)
+    xor     x30, x30, x31
+
+# ==============================================================================
+# BRANCHES: all 6 conditions, signed/unsigned edges, loops, and mispredict flush
+# ==============================================================================
+branch_tests:
+    # Edge values: x1 = 0x80000000 (INT_MIN), x2 = 0x7fffffff (INT_MAX), x3 = -1, x4 = 0
+    addi    x1, x0, 1
+    slli    x1, x1, 31          # 0x80000000
+    addi    x2, x1, -1          # 0x7fffffff
+    addi    x3, x0, -1          # 0xffffffff
+    addi    x4, x0, 0           # 0x00000000
+    addi    x5, x0, 0           # accumulator for taken/not-taken verification
+
+    # BEQ: not-taken then taken
+    beq     x1, x2, br_fail_1
+    addi    x5, x5, 1
+    beq     x4, x0, br_ok_1
+br_fail_1:
+    addi    x5, x5, 100         # must be flushed / skipped
+br_ok_1:
+
+    # BNE: not-taken then taken
+    bne     x4, x0, br_fail_2
+    addi    x5, x5, 2
+    bne     x1, x2, br_ok_2
+br_fail_2:
+    addi    x5, x5, 100
+br_ok_2:
+
+    # BLT (signed): INT_MIN < INT_MAX (taken), INT_MAX < INT_MIN (not-taken)
+    blt     x2, x1, br_fail_3
+    addi    x5, x5, 4
+    blt     x1, x2, br_ok_3
+br_fail_3:
+    addi    x5, x5, 100
+br_ok_3:
+
+    # BGE (signed): -1 >= 0 (not-taken), 0 >= -1 (taken), -1 >= -1 (taken)
+    bge     x3, x4, br_fail_4
+    addi    x5, x5, 8
+    bge     x4, x3, br_ok_4a
+br_fail_4:
+    addi    x5, x5, 100
+br_ok_4a:
+    bge     x3, x3, br_ok_4b
+    addi    x5, x5, 100
+br_ok_4b:
+
+    # BLTU (unsigned): 0x7fffffff < 0x80000000 (taken), 0xffffffff < 0 (not-taken)
+    bltu    x3, x4, br_fail_5
+    addi    x5, x5, 16
+    bltu    x2, x1, br_ok_5
+br_fail_5:
+    addi    x5, x5, 100
+br_ok_5:
+
+    # BGEU (unsigned): 0 < 0xffffffff -> bgeu not-taken; 0xffffffff >= 0x80000000 -> taken
+    bgeu    x4, x3, br_fail_6
+    addi    x5, x5, 32
+    bgeu    x3, x1, br_ok_6
+br_fail_6:
+    addi    x5, x5, 100
+br_ok_6:
+
+    # Speculative flush stress: slow DIV feeds branch; wrong-path has reg + mem writes
+    addi    x6, x0, 100
+    addi    x7, x0, 7
+    addi    x8, x0, 14          # 100 / 7 = 14
+    sw      x0, 20(x28)         # mem[20] = 0
+    div     x9, x6, x7          # slow producer -> 14
+    beq     x9, x8, br_flush_ok # taken; speculative ops below MUST be squashed
+    addi    x5, x5, 999         # wrong-path reg write
+    sw      x6, 20(x28)         # wrong-path store (must not reach cache/mem!)
+    lw      x10, 20(x28)        # wrong-path load
+br_flush_ok:
+    lw      x11, 20(x28)        # must read 0
+    add     x5, x5, x11         # x5 stays 63 (0x3f)
+
+    # Backward branch loop (stresses branch predictor + loop-carried RAW/LSQ)
+    addi    x12, x0, 8          # loop counter
+    addi    x13, x0, 0          # running sum
+    addi    x14, x28, 32        # pointer into scratch_mem
+br_loop:
+    sw      x12, 0(x14)
+    lw      x15, 0(x14)
+    add     x13, x13, x15
+    addi    x14, x14, 4
+    addi    x12, x12, -1
+    bne     x12, x0, br_loop    # taken 7 times, not-taken on final iteration
+
 # Custom monitor halt marker; not an ISA trap or branch.
 halt:
     slti    x0, x0, -256   # 26148: x0=0x00000000
+
+# ==============================================================================
+# Writable scratchpad for load/store tests
+# ==============================================================================
+.section .data
+.balign 64
+scratch_mem:
+    .zero 256

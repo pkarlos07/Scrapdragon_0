@@ -4,7 +4,8 @@ import rv32im_types::*;
     parameter SIZE = PRF_SIZE,
     parameter BITS = PRF_BITS,
     parameter WPORTS = 4,
-    parameter COMMIT_WIDTH = 4
+    parameter COMMIT_WIDTH = 4,
+    parameter LOAD_PORT = WPORTS-1
 )
 (
     input   logic                   clk,

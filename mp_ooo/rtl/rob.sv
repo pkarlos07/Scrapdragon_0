@@ -11,18 +11,23 @@ import rv32im_types::*;
     input   logic [(ROB_BITS-1):0]  wb_rob_idx      [WPORTS],       // For setting ROB to done
     input   logic                   wb_rob_done     [WPORTS],
     input   rvfi_t                  wb_rvfi         [WPORTS],
-    input  logic   [31:0]           wb_rob_branch_target            [WPORTS],
-    input  logic                    wb_rob_branch_taken             [WPORTS],
+    input   logic   [31:0]          wb_rob_branch_target            [WPORTS],
+    input   logic                   wb_rob_branch_taken             [WPORTS],
 
     input   rob_entry               dp_rob_entry,                   // Entry created by dispatch
     input   logic                   rob_create_entry,               // Signal from dp to create rob entry
 
-    input   logic [($clog2(COMMIT_WIDTH)):0]    rob_commit,         // [Integer] How many entries should be committed this cycle? (one extra bit since we need to represent 0)
-    output  rob_entry               cm_rob_entry    [COMMIT_WIDTH], // peek at what the first COMMIT_WIDTH instructions are in the ROB
+    input   logic   [($clog2(COMMIT_WIDTH)):0]    rob_commit,         // [Integer] How many entries should be committed this cycle? (one extra bit since we need to represent 0)
+    output  rob_entry                   cm_rob_entry    [COMMIT_WIDTH], // peek at what the first COMMIT_WIDTH instructions are in the ROB
 
-    output  logic [(ROB_BITS-1):0]  rob_idx,                        // Created entry idx to attach to instr packet
-    output  logic                   rob_full,                       // Accept no more rob entries
-    output  logic                   rob_empty                       // Commit no more instructions
+    output  logic   [(ROB_BITS-1):0]    rob_idx,                        // Created entry idx to attach to instr packet
+    output  logic                       rob_full,                       // Accept no more rob entries
+    output  logic                       rob_empty,                      // Commit no more instructions
+
+    input   logic   [(ROB_BITS-1):0]    mem_rob_idx,
+    output  rob_entry                   mem_rob_entry,
+
+    output  logic   [(ROB_BITS-1):0]    rob_head_ptr
 );
 
     rob_entry                   data            [ROB_SIZE];     
@@ -33,6 +38,10 @@ import rv32im_types::*;
 
     assign rob_empty    = (tail_ptr == head_ptr);
     assign rob_full     = (next_tail_ptr[1] == head_ptr);
+
+    assign mem_rob_entry = data[mem_rob_idx];
+
+    assign rob_head_ptr = head_ptr;
 
     always_comb begin
         next_head_ptr[0] = head_ptr;

@@ -2,10 +2,10 @@ module s_commit
 import rv32im_types::*;
 (
     // input   logic       clk,
-    //input   logic                       rst,
+    // input   logic       rst,
     
-    output   logic                       flush, br_valid,
-    output   logic  [31:0]                  cm_br_target,
+    output  logic                       flush, br_valid,
+    output  logic  [31:0]               cm_br_target,
 
     output  logic   [($clog2(COMMIT_WIDTH)):0]  rob_commit,
     input   rob_entry                           cm_rob_entry    [COMMIT_WIDTH],
@@ -18,22 +18,30 @@ import rv32im_types::*;
     // prf dealloc logic
     output  logic                       prf_dealloc             [COMMIT_WIDTH],
     output  logic   [(PRF_BITS-1):0]    prf_old_paddr           [COMMIT_WIDTH],
-    output  logic   [(PRF_BITS-1):0]    prf_aaddr_validate      [COMMIT_WIDTH]
+    output  logic   [(PRF_BITS-1):0]    prf_aaddr_validate      [COMMIT_WIDTH],
+
+    // lsq logic
+    output  logic   [($clog2(COMMIT_WIDTH)):0]  lsq_commit,
+    output  logic   [(LSQ_BITS-1):0]            lsq_commit_idx  [COMMIT_WIDTH],
+    output  logic   [(LSQ_BITS-1):0]            lsq_flush_tail
 );
 
 always_comb begin
     for (integer i=0; i<COMMIT_WIDTH; i++) begin
-        raaft_cm_rd_addr[i]    = '0;
-        raaft_new_aaddr[i]     = '0;
-        raaft_cm_we[i]         = '0;
-        prf_dealloc[i]         = '0;
-        prf_old_paddr[i]       = '0;
-        prf_aaddr_validate[i] = '0;
+        raaft_cm_rd_addr[i]     = '0;
+        raaft_new_aaddr[i]      = '0;
+        raaft_cm_we[i]          = '0;
+        prf_dealloc[i]          = '0;
+        prf_old_paddr[i]        = '0;
+        prf_aaddr_validate[i]   = '0;
+        lsq_commit_idx[i]       = '0;
     end
     rob_commit          = '0;
     flush               = '0;
     cm_br_target        = '0;
     br_valid            = '0;
+    lsq_commit          = '0;
+    lsq_flush_tail      = '0;
     for (integer i=0; i<COMMIT_WIDTH; i++) begin // commit until we find a waiting instruction
         if (cm_rob_entry[i].done) begin
             rob_commit = rob_commit + 1'd1;
@@ -50,6 +58,13 @@ always_comb begin
                 br_valid     = '1;
                 break;
             end
+            // TODO: CHANGE LATER TO NOT USE RVFI DATA
+            if (cm_rob_entry[i].i_type == MEM && cm_rob_entry[i].rvfi_data.inst[6:0] == op_b_store) begin
+                // commit store instructions in lsq
+                lsq_commit_idx[lsq_commit] = cm_rob_entry[i].lsq_idx;
+                lsq_commit  += ($clog2(COMMIT_WIDTH)+1)'(1);
+            end
+            lsq_flush_tail = cm_rob_entry[i].lsq_idx;
         end else begin
             break;
         end

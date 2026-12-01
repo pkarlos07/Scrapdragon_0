@@ -148,7 +148,7 @@ import rv32im_types::*;
         tag_web     = '1;
         dirty_web   = '1;
         valid_web   = '1;
-        for (int i = 0; i < NUM_WAYS; i++) begin
+        for (integer i = 0; i < NUM_WAYS; i++) begin
             data_wmask[i] = '0;
         end
 
@@ -194,7 +194,7 @@ import rv32im_types::*;
             data_wmask[victim_way_reg]  = '1;
             data_din                    = dram_rdata;
 
-            for (int b = 0; b < 4; b++) begin
+            for (integer b = 0; b < 4; b++) begin
                 if (wmask[b]) begin
                     data_din[32 * addr[4:2] + 8*b +: 8] = wdata[8*b +: 8];
                 end

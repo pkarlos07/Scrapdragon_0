@@ -6,7 +6,7 @@ package rv32im_types;
     localparam ROB_SIZE = 64;
     localparam ROB_BITS = $clog2(ROB_SIZE);
     localparam LSQ_SIZE = 64;
-    localparam LSQ_BITS = $clog2(LSQ_SIZE)
+    localparam LSQ_BITS = $clog2(LSQ_SIZE);
     localparam COMMIT_WIDTH = 4;
 
     typedef enum logic {
@@ -206,15 +206,22 @@ package rv32im_types;
         logic                       br_prediction; // 1 for taken, 0 for not taken
         logic   [31:0]              br_target; // jump (pc) addr
         logic                       br_taken; // 1 for taken, 0 for not taken
+        logic   [(LSQ_BITS-1):0]    lsq_idx;
         rvfi_t                      rvfi_data;
     } rob_entry;
-
+    
     typedef struct packed {
         logic   [31:0]              addr;
+        logic   [31:0]              rdata;
         logic   [31:0]              wdata;
         logic   [3:0]               rmask;
         logic   [3:0]               wmask;
+        logic                       signed_load;
         logic   [(PRF_BITS-1):0]    rd_paddr;
+        logic                       committed;
+        logic                       ready;
+        logic   [(ROB_BITS-1):0]    rob_addr;
+        rvfi_t                      rvfi_data;
     } lsq_entry;
 
     typedef struct packed {
@@ -248,18 +255,17 @@ package rv32im_types;
         logic   [6:0]       opcode;
         logic   [2:0]       funct3;
 
-        logic   [31:0]      mem_addr;
-
         // From Execute
         logic   [31:0]      rd_v;
         logic   [31:0]      br_target; // jump (pc) addr
         logic               br_taken; // 1 for taken, 0 for not taken
 
-        // From Memory
-        logic   [31:0]      mem_rdata;
+        // From Mem
+        logic   [31:0]      mem_addr;
         logic   [31:0]      mem_wdata;
-        logic   [3:0]       mem_rmask;
         logic   [3:0]       mem_wmask;
+        logic   [3:0]       mem_rmask;
+        logic   [31:0]      mem_rdata;
 
         // From Dispatch
         logic   [31:0]              rs1_v;
@@ -273,7 +279,6 @@ package rv32im_types;
         logic   [(PRF_BITS-1):0]    rd_paddr;
         logic   [(ROB_BITS-1):0]    rob_addr;
         inst_type                   i_type;
-
     } stage_reg_t;
 
 endpackage

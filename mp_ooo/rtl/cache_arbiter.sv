@@ -201,7 +201,6 @@ import rv32im_types::*;
                     burst_beat      <= '0;
                     burst_active    <= '0;
                     burst_write     <= '0;
-                    dcache_rvalid   <= '1;
                 end else begin
                     burst_beat      <= burst_beat + 2'd1;
                 end

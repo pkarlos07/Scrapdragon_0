@@ -18,6 +18,7 @@ import rv32im_types::*;
     parameter RESERVATION_DEPTH = 8;
     parameter FUNCTIONAL_UNITS = 4;
     parameter PRF_WPORTS = FUNCTIONAL_UNITS; // add one for LSQ
+    parameter ROB_WPORTS = FUNCTIONAL_UNITS + 1;
 
     // icache ports
     logic   [31:0]      icache_addr;
@@ -26,15 +27,24 @@ import rv32im_types::*;
     logic               icache_resp;
     logic   [31:0]      icache_dram_addr;
     logic               icache_dram_read;
-    logic               icache_dram_ready;
     logic   [255:0]     icache_dram_rdata;
     logic               icache_dram_rvalid;
+    logic               icache_dram_ready;
 
     // dcache ports
-    // logic   [31:0]              dcache_addr;
-    // logic   [3:0]               dcache_rmask;
-    // logic   [63:0]              dcache_rdata;
-    // logic                       dcache_resp;
+    logic   [31:0]      dcache_addr;
+    logic   [3:0]       dcache_rmask;
+    logic   [3:0]       dcache_wmask;
+    logic   [31:0]      dcache_rdata;
+    logic   [31:0]      dcache_wdata;
+    logic               dcache_resp;
+    logic   [31:0]      dcache_dram_addr;
+    logic               dcache_dram_read;
+    logic   [255:0]     dcache_dram_rdata;
+    logic               dcache_dram_rvalid;
+    logic               dcache_dram_write;
+    logic   [255:0]     dcache_dram_wdata;
+    logic               dcache_dram_ready;
 
     // ififo ports
     logic   [64:0]              ififo_data_i;
@@ -78,10 +88,27 @@ import rv32im_types::*;
     logic   [(ROB_BITS-1):0]    rob_idx;
     logic                       rob_full;
     logic                       rob_empty;
-    logic   [(ROB_BITS-1):0]    wb_rob_idx  [FUNCTIONAL_UNITS];
-    logic                       wb_rob_done [FUNCTIONAL_UNITS];
-    logic   [31:0]              wb_rob_branch_target            [FUNCTIONAL_UNITS];
-    logic                       wb_rob_branch_taken             [FUNCTIONAL_UNITS];
+    logic   [(ROB_BITS-1):0]    wb_rob_idx  [ROB_WPORTS];
+    logic                       wb_rob_done [ROB_WPORTS];
+    logic   [31:0]              wb_rob_branch_target            [ROB_WPORTS];
+    logic                       wb_rob_branch_taken             [ROB_WPORTS];
+    logic   [(ROB_BITS-1):0]    mem_rob_idx;
+    rob_entry                   mem_rob_entry;
+    logic   [(ROB_BITS-1):0]    rob_head_ptr;
+
+    // lsq ports
+    logic                       lsq_full;
+    logic   [(LSQ_BITS-1):0]    lsq_idx;
+    lsq_entry                   dp_lsq_entry;
+    logic                       create_lsq_entry;
+    logic   [($clog2(COMMIT_WIDTH)):0]  lsq_commit;
+    logic   [(LSQ_BITS-1):0]    lsq_commit_idx [COMMIT_WIDTH]; 
+    logic   [(LSQ_BITS-1):0]    mem_lsq_idx;
+    lsq_entry                   mem_lsq_entry;
+    logic                       mem_lsq_edit;
+    lsq_entry                   lsq_wb_entry;
+    logic                       wb_lsq_valid;
+    logic   [LSQ_BITS-1:0]      lsq_flush_tail;
     
     // decode ports
     stage_reg_t                 id_dp_instr;
@@ -102,7 +129,7 @@ import rv32im_types::*;
     stage_reg_t                 fu_wb_instr [FUNCTIONAL_UNITS];
 
     // writeback ports
-    rvfi_t                      wb_rvfi     [FUNCTIONAL_UNITS];
+    rvfi_t                      wb_rvfi     [ROB_WPORTS];
 
     // hazard signals
     logic   flush, load_stall, br_fetch, br_valid, br_prediction;
@@ -131,6 +158,23 @@ import rv32im_types::*;
     );
 
     // data cache
+    dcache dcache (
+        .*,
+        .ufp_addr(dcache_addr),
+        .ufp_rmask(dcache_rmask),
+        .ufp_wmask(dcache_wmask),
+        .ufp_rdata(dcache_rdata),
+        .ufp_wdata(dcache_wdata),
+        .ufp_resp(dcache_resp),
+
+        .dram_addr(dcache_dram_addr),
+        .dram_read(dcache_dram_read),
+        .dram_rdata(dcache_dram_rdata),
+        .dram_rvalid(dcache_dram_rvalid),
+        .dram_write(dcache_dram_write),
+        .dram_wdata(dcache_dram_wdata),
+        .dram_ready(dcache_dram_ready)
+    );
 
     // cache arbiter
     cache_arbiter cache_arbiter(
@@ -141,14 +185,13 @@ import rv32im_types::*;
         .icache_rvalid(icache_dram_rvalid),
         .icache_ready(icache_dram_ready),
 
-        // TODO: CHANGE ME
-        .dcache_addr('0),
-        .dcache_read('0),
-        .dcache_write('0),
-        .dcache_wdata('0),
-        .dcache_rdata(),
-        .dcache_rvalid(),
-        .dcache_ready()
+        .dcache_addr(dcache_dram_addr),
+        .dcache_read(dcache_dram_read),
+        .dcache_write(dcache_dram_write),
+        .dcache_wdata(dcache_dram_wdata),
+        .dcache_rdata(dcache_dram_rdata),
+        .dcache_rvalid(dcache_dram_rvalid),
+        .dcache_ready(dcache_dram_ready)
     );
 
     // instruction queue
@@ -205,12 +248,12 @@ import rv32im_types::*;
 
     // re-order buffer
     rob #(
-        .WPORTS(FUNCTIONAL_UNITS)
+        .WPORTS(ROB_WPORTS)
     ) rob (
         .*
     );
 
-    lsq (
+    lsq lsq (
         .*
     );
         
@@ -269,15 +312,17 @@ import rv32im_types::*;
     );
 
     // Index 3 (inst_type=MEM): MEM
-    // s_mem s_mem(
-    //     .*,
-    //     .fu_stage_in(is_fu_instr[3]),
-    //     .fu_stage_out(fu_wb_instr[3]),
-    //     .fu_ready(fu_ready[3])
-    // );
+    s_mem s_mem(
+        .*,
+        .fu_stage_in(is_fu_instr[3]),
+        .fu_stage_out(fu_wb_instr[3]),
+        .fu_ready(fu_ready[3])
+    );
 
     s_writeback #(
-        .BROADCAST_WIDTH(FUNCTIONAL_UNITS)
+        .FUNCTIONAL_UNITS(FUNCTIONAL_UNITS),
+        .BROADCAST_WIDTH(PRF_WPORTS),
+        .ROB_WPORTS(ROB_WPORTS)
     ) s_writeback(
         .*
     );

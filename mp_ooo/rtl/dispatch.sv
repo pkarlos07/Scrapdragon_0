@@ -38,6 +38,12 @@ import rv32im_types::*;
     output  logic                       rob_create_entry,
     input   logic   [(ROB_BITS-1):0]    rob_idx,
 
+    // lsq ports
+    input   logic                       lsq_full,
+    output  logic                       create_lsq_entry,
+    output  lsq_entry                   dp_lsq_entry,
+    input   logic   [(LSQ_BITS-1):0]    lsq_idx,
+
     output  logic                       dispatch_stall // send to fetch&decode
 );
 
@@ -45,8 +51,8 @@ import rv32im_types::*;
     assign i_type = id_dp_instr.i_type;
 
     logic       dispatch_valid;
-    assign dispatch_valid = !rst && id_dp_instr.valid && !prf_full && !rob_full && !is_dp_full[i_type] && !flush;
-    assign dispatch_stall = !rst && (prf_full || rob_full || is_dp_full[i_type]);
+    assign dispatch_valid = !rst && !flush && id_dp_instr.valid && !dispatch_stall;
+    assign dispatch_stall = !rst && (prf_full || rob_full || (lsq_full && i_type == MEM) || is_dp_full[i_type]);
 
     always_comb begin
         raaft_rs1_addr          = id_dp_instr.rs1_addr;
@@ -82,8 +88,15 @@ import rv32im_types::*;
             dp_rob_entry.rd_paddr   = (id_dp_instr.regf_we && id_dp_instr.rd_addr != 5'd0) ? prf_new_paddr : '0;
             dp_rob_entry.br_prediction  = id_dp_instr.br_prediction;
             dp_rob_entry.is_branch  = id_dp_instr.is_jump || id_dp_instr.is_branch;
+            dp_rob_entry.lsq_idx    = lsq_idx;
             rob_create_entry        = '1;
         end
+    end
+
+    // make lsq entry (dont populate any data yet, just get index)
+    always_comb begin
+        dp_lsq_entry                = '0;
+        create_lsq_entry = dispatch_valid && (i_type == MEM);
     end
 
     always_ff @(posedge clk) begin
