@@ -56,6 +56,7 @@ always_comb begin
                 flush        = '1;
                 cm_br_target = cm_rob_entry[i].br_target;
                 br_valid     = '1;
+                lsq_flush_tail = cm_rob_entry[i].lsq_idx;
                 break;
             end
             // TODO: CHANGE LATER TO NOT USE RVFI DATA
@@ -64,7 +65,6 @@ always_comb begin
                 lsq_commit_idx[lsq_commit] = cm_rob_entry[i].lsq_idx;
                 lsq_commit  += ($clog2(COMMIT_WIDTH)+1)'(1);
             end
-            lsq_flush_tail = cm_rob_entry[i].lsq_idx;
         end else begin
             break;
         end
