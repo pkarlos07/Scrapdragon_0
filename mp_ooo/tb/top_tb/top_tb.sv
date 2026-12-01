@@ -36,31 +36,6 @@
 
     `include `RVFI_REFERENCE_FILE
 
-    int unsigned idle_cycles = 0;
-
-always @(posedge clk) begin
-    if (rst || dut.rob_commit != 0) begin
-        idle_cycles = 0;
-    end else begin
-        idle_cycles++;
-        if (idle_cycles == 1000) begin
-            $display("STALL order=%0d ROB head=%0d tail=%0d empty=%b done=%b flush=%b",
-                     dut.order_base, dut.rob.head_ptr, dut.rob.tail_ptr,
-                     dut.rob_empty, dut.cm_rob_entry[0].done, dut.flush);
-
-            $display("HEAD type=%0d lsq_idx=%0d | LSQ head=%0d tail=%0d rob=%0d ready=%b committed=%b rm=%b wm=%b",
-                     dut.cm_rob_entry[0].i_type, dut.cm_rob_entry[0].lsq_idx,
-                     dut.lsq.head_ptr, dut.lsq.tail_ptr, dut.lsq.lsq_inst.rob_addr,
-                     dut.lsq.lsq_inst.ready, dut.lsq.lsq_inst.committed,
-                     dut.lsq.lsq_inst.rmask, dut.lsq.lsq_inst.wmask);
-
-            $display("DC addr=%h rm=%b wm=%b resp=%b | load_wb=%b",
-                     dut.dcache_addr, dut.dcache_rmask, dut.dcache_wmask,
-                     dut.dcache_resp, dut.wb_lsq_valid);
-        end
-    end
-end
-
     initial begin
         rst         = '1;
 
