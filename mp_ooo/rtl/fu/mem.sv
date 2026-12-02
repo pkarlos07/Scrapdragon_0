@@ -81,6 +81,8 @@ import rv32im_types::*;
         mem_lsq_entry.rmask         = rmask << addr[1:0];
         mem_lsq_entry.wmask         = wmask << addr[1:0];
         mem_lsq_entry.rd_paddr      = fu_stage_in.rd_paddr;
+        mem_lsq_entry.rd_addr       = fu_stage_in.rd_addr;
+        mem_lsq_entry.load_funct3   = load_f3_t'(fu_stage_in.funct3);
         mem_lsq_entry.rob_addr      = fu_stage_in.rob_addr;
         mem_lsq_entry.committed     = '0; // for stores
         mem_lsq_entry.ready         = '1; // for loads

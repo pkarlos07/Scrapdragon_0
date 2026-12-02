@@ -42,12 +42,11 @@ import rv32im_types::*;
         lsq_wb_instr            =  '0;
         lsq_wb_instr.valid      = wb_lsq_valid;
         lsq_wb_instr.regf_we    = '1;
-        lsq_wb_instr.rd_addr  = lsq_wb_entry.rvfi_data.rd_addr;
+        lsq_wb_instr.rd_addr  = lsq_wb_entry.rd_addr;
         lsq_wb_instr.rd_paddr = lsq_wb_entry.rd_paddr;
 
         // load shifts for wmask
-        // TODO: CHANGE TO NOT USE RVFI DATA
-        unique case (load_f3_t'(lsq_wb_entry.rvfi_data.inst[14:12]))
+        unique case (lsq_wb_entry.load_funct3)
             load_f3_lb:  lsq_wb_instr.rd_v = {{24{shifted_rdata[7]}}, shifted_rdata[7:0]};
             load_f3_lbu: lsq_wb_instr.rd_v = {24'b0, shifted_rdata[7:0]};
             load_f3_lh:  lsq_wb_instr.rd_v = {{16{shifted_rdata[15]}}, shifted_rdata[15:0]};
@@ -156,6 +155,5 @@ import rv32im_types::*;
             end
         end
     end
-
 
 endmodule : s_writeback

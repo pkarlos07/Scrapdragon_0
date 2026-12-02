@@ -102,7 +102,7 @@ import rv32im_types::*;
         .clk            (clk),
         .rst            (rst),
         .update_plru    (update_plru),
-        .set            (set),
+        .set            (set_reg),
         .plru_input_way (plru_input_way),
         .plru_evict_way (victim_way)
     );

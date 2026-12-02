@@ -59,8 +59,7 @@ always_comb begin
                 lsq_flush_tail = cm_rob_entry[i].lsq_idx;
                 break;
             end
-            // TODO: CHANGE LATER TO NOT USE RVFI DATA
-            if (cm_rob_entry[i].i_type == MEM && cm_rob_entry[i].rvfi_data.inst[6:0] == op_b_store) begin
+            if (cm_rob_entry[i].is_store) begin
                 // commit store instructions in lsq
                 lsq_commit_idx[lsq_commit] = cm_rob_entry[i].lsq_idx;
                 lsq_commit  += ($clog2(COMMIT_WIDTH)+1)'(1);

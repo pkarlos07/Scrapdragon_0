@@ -124,7 +124,7 @@ import rv32im_types::*;
         .clk            (clk),
         .rst            (rst),
         .update_plru    (update_plru),
-        .set            (set),
+        .set            (set_reg),
         .plru_input_way (plru_input_way),
         .plru_evict_way (victim_way)
     );
@@ -194,7 +194,7 @@ import rv32im_types::*;
             data_wmask[victim_way_reg]  = '1;
             data_din                    = dram_rdata;
 
-            for (integer b = 0; b < 4; b++) begin
+            for (integer unsigned b = 0; b < 4; b++) begin
                 if (wmask[b]) begin
                     data_din[32 * addr[4:2] + 8*b +: 8] = wdata[8*b +: 8];
                 end
@@ -265,5 +265,6 @@ import rv32im_types::*;
             end
         end
     end
+    
 
 endmodule : dcache

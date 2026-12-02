@@ -1,11 +1,10 @@
-// Tip: consider copying  mp_verif/rtl/cpu/types.sv over here
 package rv32im_types;
 
     localparam PRF_SIZE = 64;
     localparam PRF_BITS = $clog2(PRF_SIZE);
-    localparam ROB_SIZE = 64;
+    localparam ROB_SIZE = 32;
     localparam ROB_BITS = $clog2(ROB_SIZE);
-    localparam LSQ_SIZE = 64;
+    localparam LSQ_SIZE = 32;
     localparam LSQ_BITS = $clog2(LSQ_SIZE);
     localparam COMMIT_WIDTH = 4;
 
@@ -207,6 +206,7 @@ package rv32im_types;
         logic   [31:0]              br_target; // jump (pc) addr
         logic                       br_taken; // 1 for taken, 0 for not taken
         logic   [(LSQ_BITS-1):0]    lsq_idx;
+        logic                       is_store; // commit stores but not loads
         rvfi_t                      rvfi_data;
     } rob_entry;
     
@@ -218,6 +218,8 @@ package rv32im_types;
         logic   [3:0]               wmask;
         logic                       signed_load;
         logic   [(PRF_BITS-1):0]    rd_paddr;
+        logic   [4:0]               rd_addr;
+        load_f3_t                   load_funct3; // needed for partial and sunigned loads (lh, lbu)
         logic                       committed;
         logic                       ready;
         logic   [(ROB_BITS-1):0]    rob_addr;

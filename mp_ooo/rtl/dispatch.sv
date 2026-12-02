@@ -89,6 +89,7 @@ import rv32im_types::*;
             dp_rob_entry.br_prediction  = id_dp_instr.br_prediction;
             dp_rob_entry.is_branch  = id_dp_instr.is_jump || id_dp_instr.is_branch;
             dp_rob_entry.lsq_idx    = lsq_idx;
+            dp_rob_entry.is_store   = (id_dp_instr.opcode == op_b_store);
             rob_create_entry        = '1;
         end
     end
