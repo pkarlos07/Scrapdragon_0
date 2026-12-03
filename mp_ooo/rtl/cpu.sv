@@ -22,88 +22,91 @@ import rv32im_types::*;
     parameter NUM_WAYS = 2;
 
     // icache ports
-    logic   [31:0]      icache_addr;
-    logic   [3:0]       icache_rmask;
-    logic   [31:0]      icache_rdata;
-    logic               icache_resp;
-    logic   [31:0]      icache_dram_addr;
-    logic               icache_dram_read;
-    logic   [255:0]     icache_dram_rdata;
-    logic               icache_dram_rvalid;
-    logic               icache_dram_ready;
+    logic   [31:0]              icache_addr;
+    logic   [3:0]               icache_rmask;
+    logic   [31:0]              icache_rdata;
+    logic                       icache_resp;
+    logic   [31:0]              icache_dram_addr;
+    logic                       icache_dram_read;
+    logic   [255:0]             icache_dram_rdata;
+    logic                       icache_dram_rvalid;
+    logic                       icache_dram_ready;
 
     // dcache ports
-    logic   [31:0]      dcache_addr;
-    logic   [3:0]       dcache_rmask;
-    logic   [3:0]       dcache_wmask;
-    logic   [31:0]      dcache_rdata;
-    logic   [31:0]      dcache_wdata;
-    logic               dcache_resp;
-    logic   [31:0]      dcache_dram_addr;
-    logic               dcache_dram_read;
-    logic   [255:0]     dcache_dram_rdata;
-    logic               dcache_dram_rvalid;
-    logic               dcache_dram_write;
-    logic   [255:0]     dcache_dram_wdata;
-    logic               dcache_dram_ready;
+    logic   [31:0]              dcache_addr;
+    logic   [3:0]               dcache_rmask;
+    logic   [3:0]               dcache_wmask;
+    logic   [31:0]              dcache_rdata;
+    logic   [31:0]              dcache_wdata;
+    logic                       dcache_resp;
+    logic   [31:0]              dcache_dram_addr;
+    logic                       dcache_dram_read;
+    logic   [255:0]             dcache_dram_rdata;
+    logic                       dcache_dram_rvalid;
+    logic                       dcache_dram_write;
+    logic   [255:0]             dcache_dram_wdata;
+    logic                       dcache_dram_ready;
 
     // ififo ports
-    logic   [64:0]              ififo_data_i;
-    logic   [64:0]              ififo_data_o;
+    logic   [64:0]              ififo_data_i            [NUM_WAYS];
+    logic   [64:0]              ififo_data_o            [NUM_WAYS];
     logic                       ififo_push;
-    logic                       ififo_pop;
-    logic                       ififo_full;
-    logic                       ififo_empty;
+    logic   [NUM_WAYS-1:0]      ififo_pop_amount;
+    space_t                     ififo_space;
 
     // prf ports
     logic   [(PRF_WPORTS-1):0]  prf_wmask;
-    logic   [(PRF_BITS-1):0]    prf_rd_s    [PRF_WPORTS];
-    logic   [31:0]              prf_rd_v    [PRF_WPORTS];   
-    logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s;
-    logic   [31:0]              prf_rs1_v, prf_rs2_v;
-    logic                       prf_rs1_valid, prf_rs2_valid;
-    logic                       prf_alloc;
-    logic   [(PRF_BITS-1):0]    prf_new_paddr;
-    logic                       prf_dealloc     [COMMIT_WIDTH];
-    logic   [(PRF_BITS-1):0]    prf_old_paddr   [COMMIT_WIDTH];
-    logic   [(PRF_BITS-1):0]    prf_aaddr_validate   [COMMIT_WIDTH];
-    logic                       prf_full;
+    logic   [(PRF_BITS-1):0]    prf_rd_s                [PRF_WPORTS];
+    logic   [31:0]              prf_rd_v                [PRF_WPORTS];   
+    logic   [(PRF_BITS-1):0]    prf_rs1_s               [NUM_WAYS];
+    logic   [(PRF_BITS-1):0]    prf_rs2_s               [NUM_WAYS];
+    logic   [31:0]              prf_rs1_v               [NUM_WAYS];
+    logic   [31:0]              prf_rs2_v               [NUM_WAYS];
+    logic                       prf_rs1_valid           [NUM_WAYS];
+    logic                       prf_rs1_valid           [NUM_WAYS];
+    logic                       prf_alloc               [NUM_WAYS];
+    logic   [(PRF_BITS-1):0]    prf_new_paddr           [NUM_WAYS];
+    logic                       prf_dealloc             [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    prf_old_paddr           [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    prf_aaddr_validate      [COMMIT_WIDTH];
+    spac_T                      prf_space;
     
     // raaft ports
-    logic                       raaft_dp_we;
-    logic   [4:0]               raaft_dp_rd_addr;
-    logic   [(PRF_BITS-1):0]    raaft_new_paddr;
-    logic   [4:0]               raaft_rs1_addr, raaft_rs2_addr;
-    logic   [(PRF_BITS-1):0]    raaft_rs1_paddr, raaft_rs2_paddr;
-    logic                       raaft_rs1_valid, raaft_rs2_valid;
-    logic   [4:0]               raaft_cm_rd_addr    [COMMIT_WIDTH];
-    logic   [(PRF_BITS-1):0]    raaft_new_aaddr     [COMMIT_WIDTH];
-    logic   [(PRF_BITS-1):0]    raaft_old_paddr     [COMMIT_WIDTH];
-    logic                       raaft_cm_we         [COMMIT_WIDTH];
+    logic                       raaft_dp_we             [NUM_WAYS];
+    logic   [4:0]               raaft_dp_rd_addr        [NUM_WAYS];
+    logic   [(PRF_BITS-1):0]    raaft_new_paddr         [NUM_WAYS];
+    logic   [4:0]               raaft_rs1_addr          [NUM_WAYS];
+    logic   [4:0]               raaft_rs2_addr          [NUM_WAYS];
+    logic   [(PRF_BITS-1):0]    raaft_rs1_paddr         [NUM_WAYS];
+    logic   [(PRF_BITS-1):0]    raaft_rs2_paddr         [NUM_WAYS];
+    logic   [4:0]               raaft_cm_rd_addr        [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    raaft_new_aaddr         [COMMIT_WIDTH];
+    logic   [(PRF_BITS-1):0]    raaft_old_paddr         [COMMIT_WIDTH];
+    logic                       raaft_cm_we             [COMMIT_WIDTH];
 
     // rob ports
-    logic   [($clog2(COMMIT_WIDTH)):0]  rob_commit;
-    logic                       rob_create_entry;
-    rob_entry                   dp_rob_entry;
-    rob_entry                   cm_rob_entry        [COMMIT_WIDTH];
-    logic   [(ROB_BITS-1):0]    rob_idx;
-    logic                       rob_space;
+    logic   [COMMIT_BITS:0]     rob_commit;
+    logic                       rob_create_entry        [NUM_WAYS];
+    rob_entry                   dp_rob_entry            [NUM_WAYS];
+    rob_entry                   cm_rob_entry            [COMMIT_WIDTH];
+    logic   [(ROB_BITS-1):0]    rob_idx                 [NUM_WAYS];
+    space_t                     rob_space;
     logic                       rob_empty;
-    logic   [(ROB_BITS-1):0]    wb_rob_idx  [ROB_WPORTS];
-    logic                       wb_rob_done [ROB_WPORTS];
-    logic   [31:0]              wb_rob_branch_target            [ROB_WPORTS];
-    logic                       wb_rob_branch_taken             [ROB_WPORTS];
+    logic   [(ROB_BITS-1):0]    wb_rob_idx              [ROB_WPORTS];
+    logic                       wb_rob_done             [ROB_WPORTS];
+    logic   [31:0]              wb_rob_branch_target    [ROB_WPORTS];
+    logic                       wb_rob_branch_taken     [ROB_WPORTS];
     logic   [(ROB_BITS-1):0]    mem_rob_idx;
     rob_entry                   mem_rob_entry;
     logic   [(ROB_BITS-1):0]    rob_head_ptr;
 
     // lsq ports
-    logic                       lsq_full;
+    space_t                     lsq_space;
     logic   [(LSQ_BITS-1):0]    lsq_idx;
     lsq_entry                   dp_lsq_entry;
     logic                       create_lsq_entry;
-    logic   [($clog2(COMMIT_WIDTH)):0]  lsq_commit;
-    logic   [(LSQ_BITS-1):0]    lsq_commit_idx [COMMIT_WIDTH]; 
+    logic   [COMMIT_BITS:0]     lsq_commit;
+    logic   [(LSQ_BITS-1):0]    lsq_commit_idx          [COMMIT_WIDTH]; 
     logic   [(LSQ_BITS-1):0]    mem_lsq_idx;
     lsq_entry                   mem_lsq_entry;
     logic                       mem_lsq_edit;
@@ -112,13 +115,13 @@ import rv32im_types::*;
     logic   [LSQ_BITS-1:0]      lsq_flush_tail;
     
     // decode ports
-    stage_reg_t                 id_dp_instr;
+    stage_reg_t                 id_dp_instr             [NUM_WAYS];
 
     // dispatch ports
-    logic                       is_dp_full  [FUNCTIONAL_UNITS];
-    logic                       dp_is_valid [FUNCTIONAL_UNITS];
-    stage_reg_t                 dp_is_instr [FUNCTIONAL_UNITS];
-    logic                       dispatch_stall;
+    logic                       is_dp_full              [FUNCTIONAL_UNITS];
+    logic                       dp_is_valid             [FUNCTIONAL_UNITS];
+    stage_reg_t                 dp_is_instr             [FUNCTIONAL_UNITS];
+    space_t                     dispatch_stall;
 
     // issue ports
     logic   [31:0]              forwarding_broadcast_data   [FUNCTIONAL_UNITS];
@@ -127,16 +130,14 @@ import rv32im_types::*;
     logic                       fu_ready                    [FUNCTIONAL_UNITS];
 
     // functional unit ports
-    stage_reg_t                 fu_wb_instr [FUNCTIONAL_UNITS];
+    stage_reg_t                 fu_wb_instr             [FUNCTIONAL_UNITS];
 
     // writeback ports
-    rvfi_t                      wb_rvfi     [ROB_WPORTS];
+    rvfi_t                      wb_rvfi                 [ROB_WPORTS];
 
     // hazard signals
     logic   flush, br_fetch, br_valid, br_prediction;
     logic   [31:0]      br_fetch_addr, cm_br_target;
-
-    //assign load_stall = '0;
 
     // --- CPU Modules ---
 
@@ -144,7 +145,9 @@ import rv32im_types::*;
     // caches, tables, fifos
 
     // instruction cache
-    icache icache (
+    icache  #(
+        .SUP_WAYS(NUM_WAYS)
+    ) icache (
         .*,
         .ufp_addr(icache_addr),
         .ufp_rmask(icache_rmask),
@@ -198,7 +201,8 @@ import rv32im_types::*;
     // instruction queue
     fifo #(
         .WIDTH(65),
-        .DEPTH(8)
+        .DEPTH(8),
+        .NUM_WAYS(NUM_WAYS)
     ) ififo (
         .*,
         .rst(rst || flush),
@@ -240,8 +244,6 @@ import rv32im_types::*;
         .rs2_addr(raaft_rs2_addr),
         .rs1_paddr(raaft_rs1_paddr),
         .rs2_paddr(raaft_rs2_paddr),
-        .rs1_valid(raaft_rs1_valid),
-        .rs2_valid(raaft_rs2_valid),
         .cm_rd_addr(raaft_cm_rd_addr),
         .new_aaddr(raaft_new_aaddr),
         .old_paddr(raaft_old_paddr)
@@ -265,16 +267,22 @@ import rv32im_types::*;
 
     // Pipeline Stages
     
-    s_fetch s_fetch(
+    s_fetch #(
+        .NUM_WAYS(NUM_WAYS)
+    ) s_fetch(
         .*
     );
 
-    s_decode s_decode(
+
+    s_decode #(
+        .NUM_WAYS(NUM_WAYS)
+    ) s_decode(
         .*
     );
 
     s_dispatch #(
-        .BROADCAST_WIDTH(FUNCTIONAL_UNITS)
+        .BROADCAST_WIDTH(FUNCTIONAL_UNITS),
+        .NUM_WAYS(NUM_WAYS)
     ) s_dispatch(
         .*
     );

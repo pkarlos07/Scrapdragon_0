@@ -1,175 +1,224 @@
 module s_decode
 import rv32im_types::*;
+#(
+    parameter NUM_WAYS = 2
+)
 (
     input   logic               clk,
     input   logic               rst, flush,
 
-    input   logic   [64:0]      ififo_data_o,
-    output  logic               ififo_pop,
-    input   logic               ififo_empty,
+    input   logic   [64:0]      ififo_data_o        [NUM_WAYS], 
+    output  logic   [NUM_WAYS-1:0]  ififo_pop_amount,           
+    input   space_t             ififo_space,                    
 
-    input   logic               dispatch_stall,
-    input   logic               rob_create_entry,
+    input   space_t             dispatch_stall,                 
 
     output  stage_reg_t         id_dp_instr
 );
-    logic   mem_wait, load_stall;
-    assign mem_wait = 1'b0;
-    assign load_stall = dispatch_stall;
 
-    logic   [31:0]      inst;
-    logic   [31:0]      pc;
-    assign inst         = ififo_data_o[63:32];
-    assign pc           = ififo_data_o[31:0];
+    logic   [31:0]      inst    [NUM_WAYS];
+    logic   [31:0]      pc      [NUM_WAYS];
+    assign inst[0]         = ififo_data_o[0][63:32];
+    assign pc[0]           = ififo_data_o[0][31:0];
+    assign inst[1]         = ififo_data_o[1][63:32];
+    assign pc[1]           = ififo_data_o[1][31:0];
 
-    assign ififo_pop = !rst && !flush && !load_stall && !ififo_empty && (!id_dp_instr.valid || rob_create_entry);
+    always_comb begin
+        //ififo_pop_amount logic
+        ififo_pop_amount = NUM_WAYS'(dispatch_stall);
+    end
 
-    logic   [31:0]  i_imm, s_imm, b_imm, u_imm, j_imm;
-    assign i_imm  = {{21{inst[31]}}, inst[30:20]};
-    assign s_imm  = {{21{inst[31]}}, inst[30:25], inst[11:7]};
-    assign b_imm  = {{20{inst[31]}}, inst[7], inst[30:25], inst[11:8], 1'b0};
-    assign u_imm  = {inst[31:12], 12'h000};
-    assign j_imm  = {{12{inst[31]}}, inst[19:12], inst[20], inst[30:21], 1'b0};
+    logic   [31:0]  i_imm   [NUM_WAYS];
+    logic   [31:0]  s_imm   [NUM_WAYS];
+    logic   [31:0]  b_imm   [NUM_WAYS]; 
+    logic   [31:0]  u_imm   [NUM_WAYS]; 
+    logic   [31:0]  j_imm   [NUM_WAYS];
+    always_comb begin
+        for (integer unsigned w=0; w<NUM_WAYS; w++) begin
+            i_imm[w]  = {{21{inst[w][31]}}, inst[w][30:20]};
+            s_imm[w]  = {{21{inst[w][31]}}, inst[w][30:25], inst[w][11:7]};
+            b_imm[w]  = {{20{inst[w][31]}}, inst[w][7], inst[w][30:25], inst[w][11:8], 1'b0};
+            u_imm[w]  = {inst[w][31:12], 12'h000};
+            j_imm[w]  = {{12{inst[w][31]}}, inst[w][19:12], inst[w][20], inst[w][30:21], 1'b0};
+        end
+    end
     
-    logic   [6:0]   opcode;
-    logic   [2:0]   funct3;
-    logic   [6:0]   funct7;
-    assign opcode = inst[6:0];
-    assign funct3 = inst[14:12];
-    assign funct7 = inst[31:25];
+    logic   [6:0]   opcode  [NUM_WAYS];
+    logic   [2:0]   funct3  [NUM_WAYS];
+    logic   [6:0]   funct7  [NUM_WAYS];
+    always_comb begin
+        for (integer unsigned w=0; w<NUM_WAYS; w++) begin
+            opcode[w] = inst[w][6:0];
+            funct3[w] = inst[w][14:12];
+            funct7[w] = inst[w][31:25];
+        end
+    end
 
 
-    alu_ops         next_alu_op;
-    branch_f3_t     next_cmp_op;
-    logic   [31:0]  imm;
-    logic           regf_we;
+    alu_ops         next_alu_op     [NUM_WAYS];
+    branch_f3_t     next_cmp_op     [NUM_WAYS];
+    logic   [31:0]  imm             [NUM_WAYS];
+    logic           regf_we         [NUM_WAYS];
     
-    alu_m1_sel_t    alu_m1_sel;
-    alu_m2_sel_t    alu_m2_sel;
-    logic           br_en_to_rd_v, is_jump, is_branch;
+    alu_m1_sel_t    alu_m1_sel      [NUM_WAYS];
+    alu_m2_sel_t    alu_m2_sel      [NUM_WAYS];
+    logic           br_en_to_rd_v   [NUM_WAYS]; 
+    logic           is_jump         [NUM_WAYS];
+    logic           is_branch       [NUM_WAYS];
 
-    inst_type       m_inst_type;
+    inst_type       m_inst_type     [NUM_WAYS];
 
-    logic   [4:0]   rd_s, rs1_s, rs2_s;
+    logic   [4:0]   rd_s            [NUM_WAYS];
+    logic   [4:0]   rs1_s           [NUM_WAYS];
+    logic   [4:0]   rs2_s           [NUM_WAYS];
 
     // selection signals
     always_comb begin
-        // defaults
-        imm         = '0;
-        alu_m1_sel  = rs1_out;
-        alu_m2_sel  = rs2_out;
-        regf_we     = 1'b0;
-        rs1_s       = inst[19:15];
-        rs2_s       = '0;
-        next_alu_op = alu_op_add;
-        next_cmp_op = branch_f3_blt;
-        rd_s        = inst[11:7];
-        m_inst_type = INT;
-        is_jump     = '0;
-        is_branch   = '0;  
+        for (integer unsigned w=0; w<NUM_WAYS; w++) begin
+            // defaults
+            imm[w]         = '0;
+            alu_m1_sel[w]  = rs1_out;
+            alu_m2_sel[w]  = rs2_out;
+            regf_we[w]     = 1'b0;
+            rs1_s[w]       = inst[w][19:15];
+            rs2_s[w]       = '0;
+            next_alu_op[w] = alu_op_add;
+            next_cmp_op[w] = branch_f3_blt;
+            rd_s[w]        = inst[w][11:7];
+            m_inst_type[w] = INT;
+            is_jump[w]     = '0;
+            is_branch[w]   = '0;  
 
-        // instruction type (immediate), mux/register selection
-        unique case (opcode)
-            op_b_lui: begin
-                imm         = u_imm;
-                alu_m2_sel  = imm_out;
-                regf_we     = 1'b1;
-                rs1_s       = '0;
-                m_inst_type = INT;
-            end
-            op_b_auipc: begin
-                imm         = u_imm;
-                alu_m1_sel  = pc_out;
-                alu_m2_sel  = imm_out;
-                regf_we     = 1'b1;
-                rs1_s       = '0;
-                m_inst_type = INT;
-            end
-            op_b_load: begin
-                imm         = i_imm;
-                alu_m2_sel  = imm_out;
-                regf_we     = 1'b1;
-                m_inst_type = MEM;
-            end
-            op_b_store: begin
-                imm         = s_imm;
-                alu_m2_sel  = imm_out;
-                rs2_s       = inst[24:20];
-                rd_s        = '0;
-                m_inst_type = MEM;
-            end
-            op_b_reg: begin
-                imm         = '0;
-                regf_we     = 1'b1;
-                rs2_s       = inst[24:20];
-                if (funct7 == base)
-                    m_inst_type = INT;
-                else if (funct7 == muldiv && funct3[2] == '0)
-                    m_inst_type = MUL;
-                else if (funct7 == muldiv && funct3[2] == '1)
-                    m_inst_type = DIV;
-            end
-            op_b_imm: begin
-                imm         = i_imm;
-                alu_m2_sel  = imm_out;
-                regf_we     = 1'b1;
-                m_inst_type = INT;
-            end
-            op_b_jalr: begin
-                imm         = i_imm;
-                alu_m2_sel  = imm_out;
-                regf_we     = 1'b1;
-                m_inst_type = INT;
-                is_jump     = 1'b1;
-            end
-            op_b_jal: begin
-                imm         = j_imm;
-                alu_m1_sel  = pc_out;
-                alu_m2_sel  = imm_out;
-                regf_we     = 1'b1;
-                rs1_s       = '0;
-                m_inst_type = INT;
-                is_jump     = 1'b1;
-            end
-            op_b_br: begin
-                imm         = b_imm;
-                alu_m1_sel  = rs1_out;
-                alu_m2_sel  = rs2_out;
-                rs2_s       = inst[24:20];
-                next_cmp_op = branch_f3_t'(funct3);
-                rd_s        = '0;
-                is_branch   = 1'b1;
-                m_inst_type = INT;
-            end
-            default: begin
-                imm         = '0;
-            end
-        endcase
-  
-        // alu op / cmp op selection
-        br_en_to_rd_v = 1'b0;
-        if (opcode == op_b_reg || opcode == op_b_imm) begin
-            unique case (funct3)
-                arith_f3_add:   next_alu_op = (opcode == op_b_reg && funct7[5]) ? alu_op_sub : alu_op_add; // need op_b_reg here
-                arith_f3_sll:   next_alu_op = alu_op_sll;
-                arith_f3_xor:   next_alu_op = alu_op_xor;
-                arith_f3_sr:    next_alu_op = (funct7[5]) ? alu_op_sra : alu_op_srl;
-                arith_f3_or:    next_alu_op = alu_op_or;
-                arith_f3_and:   next_alu_op = alu_op_and;
-
-                arith_f3_slt:   begin
-                    next_cmp_op = branch_f3_blt;
-                    br_en_to_rd_v = 1'b1; // need to signal to execute so that it doesn't have to do decoding
+            // instruction type (immediate), mux/register selection
+            unique case (opcode[w])
+                op_b_lui: begin
+                    imm[w]         = u_imm[w];
+                    alu_m2_sel[w]  = imm_out;
+                    regf_we[w]     = 1'b1;
+                    rs1_s[w]       = '0;
+                    m_inst_type[w] = INT;
                 end
-                arith_f3_sltu:  begin
-                    next_cmp_op = branch_f3_bltu;
-                    br_en_to_rd_v = 1'b1;
+                op_b_auipc: begin
+                    imm[w]         = u_imm[w];
+                    alu_m1_sel[w]  = pc_out;
+                    alu_m2_sel[w]  = imm_out;
+                    regf_we[w]     = 1'b1;
+                    rs1_s[w]       = '0;
+                    m_inst_type[w] = INT;
+                end
+                op_b_load: begin
+                    imm[w]         = i_imm[w];
+                    alu_m2_sel[w]  = imm_out;
+                    regf_we[w]     = 1'b1;
+                    m_inst_type[w] = MEM;
+                end
+                op_b_store: begin
+                    imm[w]         = s_imm[w];
+                    alu_m2_sel[w]  = imm_out;
+                    rs2_s[w]       = inst[w][24:20];
+                    rd_s[w]        = '0;
+                    m_inst_type[w] = MEM;
+                end
+                op_b_reg: begin
+                    imm[w]         = '0;
+                    regf_we[w]     = 1'b1;
+                    rs2_s[w]       = inst[w][24:20];
+                    if (funct7[w] == base)
+                        m_inst_type[w] = INT;
+                    else if (funct7[w] == muldiv && funct3[w][2] == '0)
+                        m_inst_type[w] = MUL;
+                    else if (funct7[w] == muldiv && funct3[w][2] == '1)
+                        m_inst_type[w] = DIV;
+                end
+                op_b_imm: begin
+                    imm[w]         = i_imm[w];
+                    alu_m2_sel[w]  = imm_out;
+                    regf_we[w]     = 1'b1;
+                    m_inst_type[w] = INT;
+                end
+                op_b_jalr: begin
+                    imm[w]         = i_imm[w];
+                    alu_m2_sel[w]  = imm_out;
+                    regf_we[w]     = 1'b1;
+                    m_inst_type[w] = INT;
+                    is_jump[w]     = 1'b1;
+                end
+                op_b_jal: begin
+                    imm[w]         = j_imm[w];
+                    alu_m1_sel[w]  = pc_out;
+                    alu_m2_sel[w]  = imm_out;
+                    regf_we[w]     = 1'b1;
+                    rs1_s[w]       = '0;
+                    m_inst_type[w] = INT;
+                    is_jump[w]     = 1'b1;
+                end
+                op_b_br: begin
+                    imm[w]         = b_imm[w];
+                    alu_m1_sel[w]  = rs1_out;
+                    alu_m2_sel[w]  = rs2_out;
+                    rs2_s[w]       = inst[24:20];
+                    next_cmp_op[w] = branch_f3_t'(funct3[w]);
+                    rd_s[w]        = '0;
+                    is_branch[w]   = 1'b1;
+                    m_inst_type[w] = INT;
+                end
+                default: begin
+                    imm[w]         = '0;
                 end
             endcase
+    
+            // alu op / cmp op selection
+            br_en_to_rd_v[w] = 1'b0;
+            if (opcode[w] == op_b_reg || opcode[w] == op_b_imm) begin
+                unique case (funct3)
+                    arith_f3_add:   next_alu_op[w] = (opcode[w] == op_b_reg && funct7[w][5]) ? alu_op_sub : alu_op_add; // need op_b_reg here
+                    arith_f3_sll:   next_alu_op[w] = alu_op_sll;
+                    arith_f3_xor:   next_alu_op[w] = alu_op_xor;
+                    arith_f3_sr:    next_alu_op[w] = (funct7[w][5]) ? alu_op_sra : alu_op_srl;
+                    arith_f3_or:    next_alu_op[w] = alu_op_or;
+                    arith_f3_and:   next_alu_op[w] = alu_op_and;
+
+                    arith_f3_slt:   begin
+                        next_cmp_op[w] = branch_f3_blt;
+                        br_en_to_rd_v[w] = 1'b1; // need to signal to execute so that it doesn't have to do decoding
+                    end
+                    arith_f3_sltu:  begin
+                        next_cmp_op[w] = branch_f3_bltu;
+                        br_en_to_rd_v[w] = 1'b1;
+                    end
+                endcase
+            end
         end
     end
 
     // update stage register
+    stage_reg_t id_dp_instr_next    [NUM_WAYS];
+    always_comb begin
+        id_dp_instr_next[0] = id_dp_instr[0];
+        id_dp_instr_next[1] = id_dp_instr[1];
+        id_dp_instr_next[0].valid       = (ififo_space != empty);
+        id_dp_instr_next[1].valid       = (ififo_space != empty) && (ififo_space != one_left);
+        for (integer unsigned w=0; w<NUM_WAYS; w++) begin
+            id_dp_instr_next[w].inst        = inst[w];
+            id_dp_instr_next[w].pc          = pc[w];
+            id_dp_instr_next[w].rs1_addr    = rs1_s[w];
+            id_dp_instr_next[w].rs2_addr    = rs2_s[w];
+            id_dp_instr_next[w].rd_addr     = rd_s[w];
+            id_dp_instr_next[w].imm         = imm[w];
+            id_dp_instr_next[w].alu_op      = next_alu_op[w];
+            id_dp_instr_next[w].cmp_op      = next_cmp_op[w];
+            id_dp_instr_next[w].alu_m1_sel  = alu_m1_sel[w];
+            id_dp_instr_next[w].alu_m2_sel  = alu_m2_sel[w];
+            id_dp_instr_next[w].br_en_to_rd_v  = br_en_to_rd_v[w];
+            id_dp_instr_next[w].regf_we     = regf_we[w];
+            id_dp_instr_next[w].opcode      = opcode[w];
+            id_dp_instr_next[w].funct3      = funct3[w];
+            id_dp_instr_next[w].i_type      = m_inst_type[w];
+            id_dp_instr_next[w].is_jump     = is_jump[w];
+            id_dp_instr_next[w].is_branch   = is_branch[w];
+            id_dp_instr_next[w].br_prediction = ififo_data_o[w][64];
+        end
+    end
     always_ff @(posedge clk) begin
         // $display(
         //         "DECODE  : dispatch_stall=%b addr=%h addr_out=%h",
@@ -179,30 +228,19 @@ import rv32im_types::*;
         //     );
         if (rst || flush) begin
             // reset or flush instruction case
-            id_dp_instr             <= '0;
-        end else if (id_dp_instr.valid && !rob_create_entry || load_stall) begin
-            // hold instruction but preserve writeback values
-            id_dp_instr             <= id_dp_instr;
+            id_dp_instr[0]             <= '0;
+            id_dp_instr[1]             <= '0;
+        end else if (id_dp_instr[0].valid && dispatch_stall == full) begin
+            // stalling everything
+            id_dp_instr[0]             <= id_dp_instr[0];
+            id_dp_instr[1]             <= id_dp_instr[1];
+        end else if (id_dp_instr[1].valid && dispatch_stall == one_left) begin
+            // stalling half (we have to re-arrange)
+            id_dp_instr[0]             <= id_dp_instr[1];
         end else begin
-            id_dp_instr.inst        <= inst;
-            id_dp_instr.pc          <= pc;
-            id_dp_instr.valid       <= !ififo_empty;
-            id_dp_instr.rs1_addr    <= rs1_s;
-            id_dp_instr.rs2_addr    <= rs2_s;
-            id_dp_instr.rd_addr     <= rd_s;
-            id_dp_instr.imm         <= imm;
-            id_dp_instr.alu_op      <= next_alu_op;
-            id_dp_instr.cmp_op      <= next_cmp_op;
-            id_dp_instr.alu_m1_sel  <= alu_m1_sel;
-            id_dp_instr.alu_m2_sel  <= alu_m2_sel;
-            id_dp_instr.br_en_to_rd_v  <= br_en_to_rd_v;
-            id_dp_instr.regf_we     <= regf_we;
-            id_dp_instr.opcode      <= opcode;
-            id_dp_instr.funct3      <= funct3;
-            id_dp_instr.i_type      <= m_inst_type;
-            id_dp_instr.is_jump     <= is_jump;
-            id_dp_instr.is_branch   <= is_branch;
-            id_dp_instr.br_prediction <= ififo_data_o[64];
+            // if we don't have to stall either
+            id_dp_instr[0]             <= id_dp_instr_next[0];
+            id_dp_instr[1]             <= id_dp_instr_next[1];
         end
     end
 

@@ -1,20 +1,27 @@
 module s_fetch
 import rv32im_types::*;
+#(
+    parameter NUM_WAYS = 2,
+    parameter RSIZE = 32 * NUM_WAYS // read size from rdata given NUM_WAYS
+)
 (
-    input   logic               clk,
-    input   logic               rst, flush,
+    input   logic                   clk,
+    input   logic                   rst, flush,
 
-    output  logic   [31:0]      icache_addr,
-    output  logic   [3:0]       icache_rmask,
-    input   logic   [31:0]      icache_rdata,
-    input   logic               icache_resp,
+    output  logic   [31:0]          icache_addr,
+    output  logic   [3:0]           icache_rmask,
+    input   logic   [(RISZE-1):0]   icache_rdata,
+    input   logic                   icache_resp,
 
-    output  logic   [64:0]      ififo_data_i,
-    output  logic               ififo_push,
-    input   logic               ififo_full,
-    input   logic               br_fetch, br_prediction,
-    input   logic   [31:0]      br_fetch_addr
+    output  logic   [64:0]          ififo_data_i    [NUM_WAYS],
+    output  logic                   ififo_push,
+    input   space_t                 ififo_space,
+    input   logic                   br_fetch,
+    input   logic                   br_prediction,
+    input   logic   [31:0]          br_fetch_addr
 ); 
+
+    // TODO: N-WAY PARAMETERIZE ME
 
     logic   [31:0]  pc;
     logic   [31:0]  pc_next;

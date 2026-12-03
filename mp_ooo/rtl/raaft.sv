@@ -1,17 +1,21 @@
 module raaft
 import rv32im_types::*;
+#(
+    parameter NUM_WAYS = 2
+)
 (
     input   logic                       clk,
     input   logic                       rst,
-    input   logic                       raaft_dp_we,
     input   logic                       flush,
 
     // Dispatch ports   
-    input   logic   [4:0]               dp_rd_addr,
-    input   logic   [(PRF_BITS-1):0]    new_paddr,
-    input   logic   [4:0]               rs1_addr, rs2_addr,
-    output  logic   [(PRF_BITS-1):0]    rs1_paddr, rs2_paddr,
-    output  logic                       rs1_valid, rs2_valid,
+    input   logic                       raaft_dp_we     [NUM_WAYS],
+    input   logic   [4:0]               dp_rd_addr      [NUM_WAYS],
+    input   logic   [(PRF_BITS-1):0]    new_paddr       [NUM_WAYS],
+    input   logic   [4:0]               rs1_addr        [NUM_WAYS],
+    input   logic   [4:0]               rs2_addr        [NUM_WAYS],
+    output  logic   [(PRF_BITS-1):0]    rs1_paddr       [NUM_WAYS],
+    output  logic   [(PRF_BITS-1):0]    rs1_paddr       [NUM_WAYS],
 
     // Commit ports
     input   logic   [4:0]               cm_rd_addr      [COMMIT_WIDTH],
@@ -21,7 +25,8 @@ import rv32im_types::*;
 );
 
     raaft_entry     data        [32];
-    logic   [31:0]  rs1, rs2;
+    logic   [31:0]  rs1         [NUM_WAYS];
+    logic   [31:0]  rs1         [NUM_WAYS];
 
     always_comb begin
         for (integer i=0; i<COMMIT_WIDTH; i++) begin
@@ -41,37 +46,35 @@ import rv32im_types::*;
                 data[i].valid               <= '1;
             end
         end else begin
-            if (raaft_dp_we && (dp_rd_addr != 5'd0)) begin
-                data[dp_rd_addr].valid      <= '0;
-                data[dp_rd_addr].paddr      <= new_paddr;
+            for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+                if (raaft_dp_we[w] && (dp_rd_addr[w] != 5'd0)) begin
+                    data[dp_rd_addr[w]].paddr       <= new_paddr[w];
+                end
+            end
+            for (integer i = 0; i < COMMIT_WIDTH; i++) begin
+                if (raaft_cm_we[i] && (cm_rd_addr[i] != 5'd0)) begin
+                    data[cm_rd_addr[i]].aaddr       <= new_aaddr[i];
+                    if (flush) // if we commit during a flush, it's still valid
+                        data[cm_rd_addr[i]].paddr   <= new_aaddr[i];
+                end
             end
             for (integer i = 0; i < 32; i++) begin
                 if (flush) begin
                     data[i].paddr           <= data[i].aaddr;
                 end
             end
-            for (integer i=0; i<COMMIT_WIDTH; i++) begin
-                if (raaft_cm_we[i] && (cm_rd_addr[i] != 5'd0)) begin
-                    data[cm_rd_addr[i]].valid      <= 1'b1;
-                    data[cm_rd_addr[i]].aaddr      <= new_aaddr[i];
-                    if (flush) // if we commit during a flush, it's still valid
-                        data[cm_rd_addr[i]].paddr  <= new_aaddr[i];
-                end
-            end
         end
     end
 
     always_comb begin
-        if (rst) begin
-            rs1_paddr = 'x;
-            rs1_valid = '0;
-            rs2_paddr = 'x;
-            rs2_valid = '0;
-        end else begin
-            rs1_paddr = data[rs1_addr].paddr;
-            rs1_valid = (data[rs1_addr].valid);
-            rs2_paddr = data[rs2_addr].paddr;
-            rs2_valid = (data[rs2_addr].valid);
+        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+            if (rst) begin
+                rs1_paddr[w] = 'x;
+                rs2_paddr[w] = 'x;
+            end else begin
+                rs1_paddr[w] = data[rs1_addr[w]].paddr;
+                rs2_paddr[w] = data[rs2_addr[w]].paddr;
+            end
         end
     end
 

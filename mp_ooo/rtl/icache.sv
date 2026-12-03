@@ -2,24 +2,26 @@ module icache
 import rv32im_types::*;
 #(
     parameter NUM_WAYS      = 4,
-    parameter WAY_BITS      = $clog2(NUM_WAYS)
+    parameter WAY_BITS      = $clog2(NUM_WAYS),
+    parameter SUP_WAYS      = 2, // NOTE, MAXES OUT AT 8 (cacheline size)
+    parameter RSIZE         = 32 * SUP_WAYS
 )
 (
-    input   logic               clk,
-    input   logic               rst,
+    input   logic                   clk,
+    input   logic                   rst,
 
     // cpu side signals, ufp -> upward facing port
-    input   logic   [31:0]      ufp_addr,
-    input   logic   [3:0]       ufp_rmask,
-    output  logic   [31:0]      ufp_rdata,
-    output  logic               ufp_resp,
+    input   logic   [31:0]          ufp_addr,
+    input   logic   [3:0]           ufp_rmask,
+    output  logic   [(RSIZE-1):0]   ufp_rdata,
+    output  logic                   ufp_resp,
 
     // arbiter side signals, dfp -> downward facing port
-    output  logic   [31:0]      dram_addr,
-    output  logic               dram_read,
-    input   logic   [255:0]     dram_rdata,
-    input   logic               dram_rvalid,
-    input   logic               dram_ready
+    output  logic   [31:0]          dram_addr,
+    output  logic                   dram_read,
+    input   logic   [255:0]         dram_rdata,
+    input   logic                   dram_rvalid,
+    input   logic                   dram_ready
 );
     // input registers
     logic   [3:0]       rmask;
@@ -134,7 +136,7 @@ import rv32im_types::*;
                 // hit so combinationally assign output
                 ufp_resp        = '1;
                 update_plru     = '1;
-                ufp_rdata       = data_out[hit_way][addr[4:2]*32 +: 32];
+                ufp_rdata       = data_out[hit_way][addr[4:$clog2(SUP_WAYS*4)]*RSIZE +: RSIZE];
             end else begin // Stage 2: Receive data from dram, set into cache
                 // clean miss, send memory request
                 dram_addr       = {addr[31:5], 5'b0};
@@ -154,7 +156,7 @@ import rv32im_types::*;
             valid_web[victim_way_reg]   = '0;
 
             ufp_resp                    = '1;
-            ufp_rdata                   = data_din[addr[4:2]*32 +: 32];
+            ufp_rdata                   = data_din[addr[4:$clog2(SUP_WAYS*4)]*RSIZE +: RSIZE];
 
             update_plru                 = '1;
             plru_input_way              = victim_way_reg;

@@ -5,25 +5,25 @@ import rv32im_types::*;
     parameter NUM_WAYS = 2
 )
 (
-    input   logic                   clk,
-    input   logic                   rst,
-    input   logic                   flush,
+    input   logic                       clk,
+    input   logic                       rst,
+    input   logic                       flush,
     
-    input   logic [(ROB_BITS-1):0]  wb_rob_idx              [WPORTS],   // For setting ROB to done
-    input   logic                   wb_rob_done             [WPORTS],
-    input   rvfi_t                  wb_rvfi                 [WPORTS],
-    input   logic   [31:0]          wb_rob_branch_target    [WPORTS],
-    input   logic                   wb_rob_branch_taken     [WPORTS],
+    input   logic   [(ROB_BITS-1):0]    wb_rob_idx              [WPORTS],   // For setting ROB to done
+    input   logic                       wb_rob_done             [WPORTS],
+    input   rvfi_t                      wb_rvfi                 [WPORTS],
+    input   logic   [31:0]              wb_rob_branch_target    [WPORTS],
+    input   logic                       wb_rob_branch_taken     [WPORTS],
 
-    input   rob_entry               dp_rob_entry            [NUM_WAYS], // Entry created by dispatch
-    input   logic                   rob_create_entry        [NUM_WAYS], // Signal from dp to create rob entry
+    input   rob_entry                   dp_rob_entry            [NUM_WAYS], // Entry created by dispatch
+    input   logic                       rob_create_entry        [NUM_WAYS], // Signal from dp to create rob entry
 
-    input   logic   [($clog2(COMMIT_WIDTH)):0]    rob_commit,           // [Integer] How many entries should be committed this cycle? (one extra bit since we need to represent 0)
-    output  rob_entry                   cm_rob_entry        [COMMIT_WIDTH], // peek at what the first COMMIT_WIDTH instructions are in the ROB
+    input   logic   [COMMIT_BITS:0]     rob_commit,                         // [Integer] How many entries should be committed this cycle? (one extra bit since we need to represent 0)
+    output  rob_entry                   cm_rob_entry            [COMMIT_WIDTH], // peek at what the first COMMIT_WIDTH instructions are in the ROB
 
-    output  logic   [(ROB_BITS-1):0]    rob_idx,                        // Created entry idx to attach to instr packet
-    output  space_t                     rob_space,                      // Accept no more rob entries
-    output  logic                       rob_empty,                      // Commit no more instructions
+    output  logic   [(ROB_BITS-1):0]    rob_idx                 [NUM_WAYS], // Created entry idx to attach to instr packet
+    output  space_t                     rob_space,                          // Accept no more rob entries
+    output  logic                       rob_empty,                          // Commit no more instructions
 
     input   logic   [(ROB_BITS-1):0]    mem_rob_idx,
     output  rob_entry                   mem_rob_entry,
@@ -63,9 +63,11 @@ import rv32im_types::*;
         end
     end
 
-    assign rob_idx = tail_ptr;
     always_comb begin
-        for (integer unsigned i=0; i<COMMIT_WIDTH; i++) begin
+        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+            rob_idx[w]      = next_tail_ptr[w];
+        end
+        for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
             cm_rob_entry[i] = (rst || (tail_ptr-head_ptr <= ROB_BITS'(i))) ? '0 : data[next_head_ptr[i]];
         end
     end
@@ -110,11 +112,11 @@ import rv32im_types::*;
             end
 
             // writing from dispatch (just 1 for right now, need to modify for superscalar)
-            for (integer unsigned i = 0; i < NUM_WAYS; i++) begin
-                if (rob_create_entry[i] && 32'(rob_space) > i) begin
-                    data[tail_ptr]  <= dp_rob_entry[i];
+            for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+                if (rob_create_entry[w] && (rob_space > 2'(w))) begin
+                    data[tail_ptr]  <= dp_rob_entry[w];
                     data[tail_ptr].done <= '0;
-                    tail_ptr        <= next_tail_ptr[i + 1];
+                    tail_ptr        <= next_tail_ptr[w + 1];
                 end
             end
 

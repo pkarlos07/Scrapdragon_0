@@ -5,10 +5,10 @@ import rv32im_types::*;
     // input   logic       rst,
     
     output  logic                       flush, br_valid,
-    output  logic  [31:0]               cm_br_target,
+    output  logic   [31:0]              cm_br_target,
 
-    output  logic   [($clog2(COMMIT_WIDTH)):0]  rob_commit,
-    input   rob_entry                           cm_rob_entry    [COMMIT_WIDTH],
+    output  logic   [COMMIT_BITS:0]     rob_commit,
+    input   rob_entry                   cm_rob_entry            [COMMIT_WIDTH],
 
     input   logic   [(PRF_BITS-1):0]    raaft_old_paddr         [COMMIT_WIDTH],
     output  logic   [4:0]               raaft_cm_rd_addr        [COMMIT_WIDTH],
@@ -21,9 +21,9 @@ import rv32im_types::*;
     output  logic   [(PRF_BITS-1):0]    prf_aaddr_validate      [COMMIT_WIDTH],
 
     // lsq logic
-    output  logic   [($clog2(COMMIT_WIDTH)):0]  lsq_commit,
-    output  logic   [(LSQ_BITS-1):0]            lsq_commit_idx  [COMMIT_WIDTH],
-    output  logic   [(LSQ_BITS-1):0]            lsq_flush_tail
+    output  logic   [COMMIT_BITS:0]     lsq_commit,
+    output  logic   [(LSQ_BITS-1):0]    lsq_commit_idx          [COMMIT_WIDTH],
+    output  logic   [(LSQ_BITS-1):0]    lsq_flush_tail
 );
 
 always_comb begin
@@ -62,7 +62,7 @@ always_comb begin
             if (cm_rob_entry[i].is_store) begin
                 // commit store instructions in lsq
                 lsq_commit_idx[lsq_commit] = cm_rob_entry[i].lsq_idx;
-                lsq_commit  += ($clog2(COMMIT_WIDTH)+1)'(1);
+                lsq_commit  += (COMMIT_BITS + 1)'(1);
             end
         end else begin
             break;

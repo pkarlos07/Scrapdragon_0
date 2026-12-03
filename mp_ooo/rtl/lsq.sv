@@ -11,9 +11,9 @@ import rv32im_types::*;
     input   logic                               create_lsq_entry,
 
     // commit ports
-    input   logic   [($clog2(COMMIT_WIDTH)):0]  lsq_commit,
+    input   logic   [COMMIT_BITS:0]             lsq_commit,
     input   logic   [(LSQ_BITS-1):0]            lsq_commit_idx  [COMMIT_WIDTH],
-    input   logic    [LSQ_BITS-1:0]             lsq_flush_tail,
+    input   logic   [LSQ_BITS-1:0]              lsq_flush_tail,
 
     // ports for mem funcitonal unit
     input   logic   [(LSQ_BITS-1):0]            mem_lsq_idx,
