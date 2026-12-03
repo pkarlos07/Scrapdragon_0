@@ -87,7 +87,9 @@ module fifo
                 data_o [1] = data_i [0];
                 queue[wr_ptr] = data_i [0];
                 wr_ptr = next_wr_ptr [1];
-            end else
+            end else begin
+                
+            end
             // if we are reading and writing (always valid): Separate statements for reading 1 or 2
             if (push && pop_amount != '0) begin
                 // Pushing: Always push 2 no matter what, then have ifs on popping
