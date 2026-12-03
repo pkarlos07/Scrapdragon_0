@@ -64,15 +64,11 @@ import rv32im_types::*;
 
 
     // always_ff @(posedge clk) begin
-    //     for (integer i=0; i<FUNCTIONAL_UNITS; i++) begin
-    //         $display(
-    //             "WRITEBACK: pc_in=%h wb_rob_idx=%h wb_rob_done=%b",
-    //             fu_wb_instr[i].pc,
-    //             wb_rob_idx[i],
-    //             wb_rob_done[i]
-    //         );
-    //     end
-        
+    //     $display(
+    //         "WRITEBACK: wb_rob_idx[0]=%h wb_rob_done[0]=%b",
+    //         wb_rob_idx[0],
+    //         wb_rob_done[0]
+    //     );
     // end
 
     // broadcast/forwarding:

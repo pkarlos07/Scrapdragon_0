@@ -4,7 +4,7 @@ package rv32im_types;
     localparam PRF_BITS = $clog2(PRF_SIZE);
     localparam ROB_SIZE = 32;
     localparam ROB_BITS = $clog2(ROB_SIZE);
-    localparam LSQ_SIZE = 32;
+    localparam LSQ_SIZE = 8;
     localparam LSQ_BITS = $clog2(LSQ_SIZE);
     localparam COMMIT_WIDTH = 4;
 

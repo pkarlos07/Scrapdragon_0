@@ -1,7 +1,7 @@
 module rob
 import rv32im_types::*;
 #(
-    parameter WPORTS = 4
+    parameter WPORTS = 5
 )
 (
     input   logic                   clk,
@@ -64,6 +64,16 @@ import rv32im_types::*;
 
     // ff for editing rob table size 
     always_ff @(posedge clk) begin
+        // $display(
+        //     "ROB:      tail-head=%d tail=%h head=%h data[7].done=%b .i_type=%b .lsq_idx=%d",
+        //     tail_ptr-head_ptr,
+        //     tail_ptr,
+        //     head_ptr,
+        //     data[7].done,
+        //     data[7].i_type,
+        //     data[7].lsq_idx
+        // );
+
         if (rst) begin
             for (integer unsigned i = 0; i < ROB_SIZE; i++) begin
                 data[i] <= '0;
@@ -73,15 +83,6 @@ import rv32im_types::*;
         end else begin
             //  committing:
             for (integer unsigned i=0; i<COMMIT_WIDTH; i++) begin
-                // $display(
-                //     "COMMITTING: i=%d ROB_BITS_i=%d 32_rob_commit=%d cm_rob_entry[i].addr=%h data[next_head_ptr[i]].addr=%h, tail-head=%d",
-                //     i,
-                //     ROB_BITS'(i),
-                //     32'(rob_commit),
-                //     cm_rob_entry[i].rvfi_data.pc_rdata,
-                //     data[next_head_ptr[i]].rvfi_data.pc_rdata,
-                //     tail_ptr-head_ptr
-                // );
                 if (i < 32'(rob_commit)) begin 
                     // if we have space on the stack, and the commit stage let us release this entry
                     data[next_head_ptr[i]] <= '0;

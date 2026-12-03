@@ -5,7 +5,7 @@ import rv32im_types::*;
     parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
 )
 (
-    input   logic                       clk,
+    //input   logic                       clk,
     input   logic                       rst,
     input   logic                       flush,
 
@@ -52,7 +52,9 @@ import rv32im_types::*;
 
     logic       dispatch_valid;
     assign dispatch_valid = !rst && !flush && id_dp_instr.valid && !dispatch_stall;
-    assign dispatch_stall = !rst && (prf_full || rob_full || (lsq_full && i_type == MEM) || is_dp_full[i_type]);
+    assign dispatch_stall = !rst && (prf_full   || rob_full
+                                                || (lsq_full && i_type == MEM && id_dp_instr.valid)
+                                                || (is_dp_full[i_type] && id_dp_instr.valid));
 
     always_comb begin
         raaft_rs1_addr          = id_dp_instr.rs1_addr;
@@ -100,34 +102,39 @@ import rv32im_types::*;
         create_lsq_entry = dispatch_valid && (i_type == MEM);
     end
 
-    always_ff @(posedge clk) begin
+    always_comb begin
         for (integer i = 0; i < FUNCTIONAL_UNITS; i++) begin
-            dp_is_instr[i]              <= '0;
-            dp_is_valid[i]              <= '0;
+            dp_is_instr[i]              = '0;
+            dp_is_valid[i]              = '0;
         end
-        // $display(
-        //         "DISPATCH: dispatch_stall=%b rs_full=%b prf_full=%b rob_full=%b addr=%h",
-        //         dispatch_stall,
-        //         is_dp_full[i_type],
-        //         prf_full,
-        //         rob_full,
-        //         id_dp_instr.pc
-        //     );
         if (dispatch_valid) begin
-            dp_is_instr[i_type]             <= id_dp_instr;
-            dp_is_valid[i_type]             <= id_dp_instr.valid;
+            dp_is_instr[i_type]             = id_dp_instr;
+            dp_is_valid[i_type]             = id_dp_instr.valid;
 
-            dp_is_instr[i_type].rs1_v       <= prf_rs1_v;
-            dp_is_instr[i_type].rs1_paddr   <= raaft_rs1_paddr;
-            dp_is_instr[i_type].rs2_v       <= prf_rs2_v;
-            dp_is_instr[i_type].rs2_paddr   <= raaft_rs2_paddr;
-            dp_is_instr[i_type].rs1_valid   <= prf_rs1_valid;
-            dp_is_instr[i_type].rs2_valid   <= prf_rs2_valid;
-            dp_is_instr[i_type].rs1_rdy     <= '1;
-            dp_is_instr[i_type].rs2_rdy     <= '1;
-            dp_is_instr[i_type].rd_paddr    <= (id_dp_instr.regf_we && id_dp_instr.rd_addr != 5'd0) ? prf_new_paddr : '0;
-            dp_is_instr[i_type].rob_addr    <= rob_idx; 
+            dp_is_instr[i_type].rs1_v       = prf_rs1_v;
+            dp_is_instr[i_type].rs1_paddr   = raaft_rs1_paddr;
+            dp_is_instr[i_type].rs2_v       = prf_rs2_v;
+            dp_is_instr[i_type].rs2_paddr   = raaft_rs2_paddr;
+            dp_is_instr[i_type].rs1_valid   = prf_rs1_valid;
+            dp_is_instr[i_type].rs2_valid   = prf_rs2_valid;
+            dp_is_instr[i_type].rs1_rdy     = '1;
+            dp_is_instr[i_type].rs2_rdy     = '1;
+            dp_is_instr[i_type].rd_paddr    = (id_dp_instr.regf_we && id_dp_instr.rd_addr != 5'd0) ? prf_new_paddr : '0;
+            dp_is_instr[i_type].rob_addr    = rob_idx; 
         end
     end
 
+    // always_ff @(posedge clk) begin
+    //     $display(
+    //             "DISPATCH: dispatch_stall=%b rs_full=%b i_type=%1d prf_full=%b rob_full=%b lsq_full=%b addr=%h flush=%b",
+    //             dispatch_stall,
+    //             is_dp_full[i_type],
+    //             i_type,
+    //             prf_full,
+    //             rob_full,
+    //             lsq_full,
+    //             id_dp_instr.pc,
+    //             flush
+    //         );
+    // end
 endmodule : s_dispatch

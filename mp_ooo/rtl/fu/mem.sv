@@ -4,7 +4,7 @@ import rv32im_types::*;
     input   logic               clk,
     input   logic               rst,
     input   logic               flush,
-    input   logic               load_stall,
+    //input   logic               load_stall,
 
     input   stage_reg_t         fu_stage_in,
     output  stage_reg_t         fu_stage_out,
@@ -103,7 +103,7 @@ import rv32im_types::*;
         mem_lsq_entry.rvfi_data.mem_rmask   = mem_lsq_entry.rmask;
         mem_lsq_entry.rvfi_data.mem_rdata   = mem_lsq_entry.rdata;
         
-        mem_lsq_edit                = fu_stage_in.valid && !rst && !flush && !load_stall;
+        mem_lsq_edit                = fu_stage_in.valid && !rst && !flush;
     end
 
     // populate next stage reg for rvfi signals
@@ -120,9 +120,6 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst || flush) begin
             // reset or flush instruction case
-            fu_stage_out.valid       <= '0;
-        end else if (load_stall) begin
-            // nop (bubble)
             fu_stage_out.valid       <= '0;
         end else begin
             fu_stage_out <= fu_stage_next;

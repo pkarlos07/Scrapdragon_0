@@ -95,6 +95,38 @@ import rv32im_types::*;
 
     // ff for editing lsq table size 
     always_ff @(posedge clk) begin
+        // debug
+        // $display(
+        //         "LSQ:      head_ptr=%h tail_ptr=%h create_lsq_entry=%b mem_lsq_edit=%b",
+        //         head_ptr,
+        //         tail_ptr,
+        //         create_lsq_entry,
+        //         mem_lsq_edit
+        //     );
+        // $display(
+        //         "LSQ:      entry[%2d]: addr=%h rmask=%h wmask=%h committed=%b ready=%b rob_addr=%h",
+        //         4,
+        //         data[4].addr,
+        //         data[4].rmask,
+        //         data[4].wmask,
+        //         data[4].committed,
+        //         data[4].ready,
+        //         data[4].rob_addr
+        //     );
+        // for (integer unsigned i = 0; i < LSQ_SIZE; i++) begin
+        //     $display(
+        //         "LSQ:      entry[%2d]: addr=%h rmask=%h wmask=%h committed=%b ready=%b rob_addr=%h",
+        //         i,
+        //         data[i].addr,
+        //         data[i].rmask,
+        //         data[i].wmask,
+        //         data[i].committed,
+        //         data[i].ready,
+        //         data[i].rob_addr
+        //     );
+        // end
+        // $display("");
+        
         if (rst) begin
             for (integer unsigned i = 0; i < LSQ_SIZE; i++) begin
                 data[i]     <= '0;

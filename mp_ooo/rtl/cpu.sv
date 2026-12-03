@@ -132,10 +132,10 @@ import rv32im_types::*;
     rvfi_t                      wb_rvfi     [ROB_WPORTS];
 
     // hazard signals
-    logic   flush, load_stall, br_fetch, br_valid, br_prediction;
+    logic   flush, br_fetch, br_valid, br_prediction;
     logic   [31:0]      br_fetch_addr, cm_br_target;
 
-    assign load_stall = '0;
+    //assign load_stall = '0;
 
     // --- CPU Modules ---
 
@@ -339,6 +339,8 @@ import rv32im_types::*;
     logic   [63:0]  order_base;
     logic   [63:0]  order       [COMMIT_WIDTH];
 
+    logic   [31:0] stallcount;
+
     always_comb begin
         for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
             rvfi_valid[i]       = !rst && !rob_empty && (i < 32'(rob_commit));
@@ -359,7 +361,7 @@ import rv32im_types::*;
         //     for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
         //         if (32'(rob_commit) > i) begin
         //             $display(
-        //                 "COMMIT %1d: rvfi_valid=%b commit=%d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h rd_v=%h rd_s=%d paddr=%d",
+        //                 "COMMIT %1d: rvfi_valid=%b commit=%1d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h",
         //                 i,
         //                 rvfi_valid[i],
         //                 32'(rob_commit),
@@ -367,14 +369,23 @@ import rv32im_types::*;
         //                 32'(order_base),
         //                 cm_rob_entry[i].rvfi_data.pc_rdata,
         //                 rob.head_ptr,
-        //                 rob.tail_ptr,
-        //                 //cm_rob_entry[i].rvfi_data.inst,
-        //                 cm_rob_entry[i].rvfi_data.rd_wdata,
-        //                 cm_rob_entry[i].rvfi_data.rd_addr,
-        //                 cm_rob_entry[i].rd_paddr
+        //                 rob.tail_ptr
+        //                 //cm_rob_entry[i].rvfi_data.inst
         //             );
         //         end
         //     end
+        //     $display("");
+        // end
+        
+        // // if we stall, call fatal so we don't hang (COMMENT OUT WHEN SYN)
+        // if (rst || rob_commit > '0) begin
+        //     stallcount <= 'd99;
+        // end else begin
+        //     stallcount <= stallcount - 'd1;
+        // end
+
+        // if (!rst && stallcount == '0) begin
+        //     $fatal;
         // end
     end
     

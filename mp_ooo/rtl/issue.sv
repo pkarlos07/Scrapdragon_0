@@ -62,10 +62,28 @@ import rv32im_types::*;
                                         && out_rstation[i].rs2_valid;
             is_fu_instr[i]          = out_rstation[i];
             is_fu_instr[i].valid    = pop[i];
-            is_dp_full[i]           = full[i] && dp_is_valid[i];
+            is_dp_full[i]           = full[i];// && dp_is_valid[i];
             push[i]                 = !(rst || flush) && dp_is_valid[i];
             in_rstation[i]          = dp_is_instr[i];
         end
     end
 
+    // // DO NOT SYNTHESIZE
+    // logic [31:0] int_rs_size;
+    // logic [31:0] int_rs_size_n;
+    // always_comb begin
+    //     if (rst || flush) begin
+    //         int_rs_size_n = 'd0;
+    //     end else if (push[0] && !pop[0]) begin
+    //         int_rs_size_n = int_rs_size + 'd1;
+    //     end else if (pop[0] && !push[0]) begin
+    //         int_rs_size_n = int_rs_size - 'd1;
+    //     end
+    // end
+    // always_ff @(posedge clk) begin
+    //     int_rs_size <= int_rs_size_n;
+    //     $display("ISSUE: int_reservation_station_size=%d",
+    //         int_rs_size_n
+    //     );
+    // end
 endmodule : s_issue

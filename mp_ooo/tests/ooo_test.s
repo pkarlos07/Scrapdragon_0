@@ -36,6 +36,7 @@ add x4, x5, x6
 xor x7, x8, x9
 sll x10, x11, x12
 and x13, x14, x15
+sw x13, 0(x13)
 
 halt:
     slti x0, x0, -256
