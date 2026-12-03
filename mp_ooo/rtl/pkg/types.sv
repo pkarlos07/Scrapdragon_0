@@ -25,6 +25,13 @@ package rv32im_types;
         rst_in  = 2'b11
     } pc_mux_sel_t;
 
+    typedef enum logic [1:0] {
+        full        = 2'b00,
+        one_left    = 2'b01,
+        two_or_more = 2'b10,
+        unused      = 2'b11,
+    } space_t;
+
     // we don't need this type since mem and int have their own writebacks
     /*typedef enum logic {
         mem_out = 1'b0,

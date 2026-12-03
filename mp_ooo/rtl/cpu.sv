@@ -19,6 +19,7 @@ import rv32im_types::*;
     parameter FUNCTIONAL_UNITS = 4;
     parameter PRF_WPORTS = FUNCTIONAL_UNITS; // add one for LSQ
     parameter ROB_WPORTS = FUNCTIONAL_UNITS + 1;
+    parameter NUM_WAYS = 2;
 
     // icache ports
     logic   [31:0]      icache_addr;
@@ -86,7 +87,7 @@ import rv32im_types::*;
     rob_entry                   dp_rob_entry;
     rob_entry                   cm_rob_entry        [COMMIT_WIDTH];
     logic   [(ROB_BITS-1):0]    rob_idx;
-    logic                       rob_full;
+    logic                       rob_space;
     logic                       rob_empty;
     logic   [(ROB_BITS-1):0]    wb_rob_idx  [ROB_WPORTS];
     logic                       wb_rob_done [ROB_WPORTS];
@@ -248,7 +249,8 @@ import rv32im_types::*;
 
     // re-order buffer
     rob #(
-        .WPORTS(ROB_WPORTS)
+        .WPORTS(ROB_WPORTS),
+        .NUM_WAYS(NUM_WAYS)
     ) rob (
         .*
     );

@@ -2,56 +2,65 @@ module s_dispatch
 import rv32im_types::*;
 #(
     parameter BROADCAST_WIDTH = 4,
-    parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
+    parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH,
+    parameter NUM_WAYS = 2
 )
 (
     //input   logic                       clk,
     input   logic                       rst,
     input   logic                       flush,
 
-    input   stage_reg_t                 id_dp_instr,
+    input   stage_reg_t                 id_dp_instr [NUM_WAYS], //TODO
     output  stage_reg_t                 dp_is_instr [FUNCTIONAL_UNITS],
     output  logic                       dp_is_valid [FUNCTIONAL_UNITS],
     input   logic                       is_dp_full  [FUNCTIONAL_UNITS],
 
     // raaft ports
-    input   logic   [(PRF_BITS-1):0]    raaft_rs1_paddr, raaft_rs2_paddr,
+    input   logic   [(PRF_BITS-1):0]    raaft_rs1_paddr [NUM_WAYS], //TODO
+    input   logic   [(PRF_BITS-1):0]    raaft_rs2_paddr [NUM_WAYS], //TODO
     //input   logic                       raaft_rs1_valid, raaft_rs2_valid,
 
-    output  logic   [4:0]               raaft_dp_rd_addr,
-    output  logic   [(PRF_BITS-1):0]    raaft_new_paddr,
-    output  logic   [4:0]               raaft_rs1_addr, raaft_rs2_addr,
-    output  logic                       raaft_dp_we,
+    output  logic   [4:0]               raaft_dp_rd_addr    [NUM_WAYS], //TODO
+    output  logic   [(PRF_BITS-1):0]    raaft_new_paddr     [NUM_WAYS], //TODO
+    output  logic   [4:0]               raaft_rs1_addr      [NUM_WAYS], //TODO
+    output  logic   [4:0]               raaft_rs2_addr      [NUM_WAYS], //TODO
+    output  logic                       raaft_dp_we         [NUM_WAYS], //TODO
 
     // prf ports
-    input   logic   [(PRF_BITS-1):0]    prf_new_paddr,
-    input   logic   [31:0]              prf_rs1_v, prf_rs2_v,
-    input   logic                       prf_rs1_valid, prf_rs2_valid,
-    input   logic                       prf_full,
+    input   logic   [(PRF_BITS-1):0]    prf_new_paddr       [NUM_WAYS], //TODO
+    input   logic   [31:0]              prf_rs1_v           [NUM_WAYS], //TODO
+    input   logic   [31:0]              prf_rs2_v           [NUM_WAYS], //TODO
+    input   logic                       prf_rs1_valid       [NUM_WAYS], //TODO
+    input   logic                       prf_rs2_valid       [NUM_WAYS], //TODO
+    input   space_t                     prf_full,                       //TODO
 
-    output  logic                       prf_alloc,
-    output  logic   [(PRF_BITS-1):0]    prf_rs1_s, prf_rs2_s,
+    output  logic                       prf_alloc           [NUM_WAYS], //TODO
+    output  logic   [(PRF_BITS-1):0]    prf_rs1_s           [NUM_WAYS], //TODO
+    output  logic   [(PRF_BITS-1):0]    prf_rs2_s           [NUM_WAYS], //TODO
 
     // rob ports
-    input   logic                       rob_full,
-    output  rob_entry                   dp_rob_entry,
-    output  logic                       rob_create_entry,
-    input   logic   [(ROB_BITS-1):0]    rob_idx,
+    input   space_t                     rob_full,                       //TODO
+    output  rob_entry                   dp_rob_entry        [NUM_WAYS], //TODO
+    output  logic                       rob_create_entry    [NUM_WAYS], //TODO
+    input   logic   [(ROB_BITS-1):0]    rob_idx             [NUM_WAYS], //TODO
 
     // lsq ports
-    input   logic                       lsq_full,
-    output  logic                       create_lsq_entry,
-    output  lsq_entry                   dp_lsq_entry,
-    input   logic   [(LSQ_BITS-1):0]    lsq_idx,
+    input   space_t                     lsq_full,                       //TODO
+    output  logic                       create_lsq_entry    [NUM_WAYS], //TODO
+    output  lsq_entry                   dp_lsq_entry        [NUM_WAYS], //TODO
+    input   logic   [(LSQ_BITS-1):0]    lsq_idx             [NUM_WAYS], //TODO
 
-    output  logic                       dispatch_stall // send to fetch&decode
+    output  space_t                     dispatch_stall   // send to fetch&decode
 );
 
     inst_type   i_type;
     assign i_type = id_dp_instr.i_type;
 
-    logic       dispatch_valid;
+    logic       dispatch_valid [NUM_WAYS];
     assign dispatch_valid = !rst && !flush && id_dp_instr.valid && !dispatch_stall;
+    always_comb begin
+        
+    end
     assign dispatch_stall = !rst && (prf_full   || rob_full
                                                 || (lsq_full && i_type == MEM && id_dp_instr.valid)
                                                 || (is_dp_full[i_type] && id_dp_instr.valid));
