@@ -26,8 +26,8 @@ import rv32im_types::*;
     input   logic   [31:0]          rd_v            [WPORTS],
     
     // alloc/dealloc ports
-    input   logic                   alloc,          [NUM_WAYS]
-    output  logic   [(BITS-1):0]    new_paddr,      [NUM_WAYS]
+    input   logic                   alloc           [NUM_WAYS],
+    output  logic   [(BITS-1):0]    new_paddr       [NUM_WAYS],
     input   logic                   dealloc         [COMMIT_WIDTH],
     input   logic   [(BITS-1):0]    old_paddr       [COMMIT_WIDTH],
     input   logic   [(BITS-1):0]    aaddr_validate  [COMMIT_WIDTH],     // sent from commit, sends this when it validates an instruction
@@ -69,7 +69,7 @@ import rv32im_types::*;
     always_comb begin
         for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
             new_paddr[w]                = '0;
-            if (alloc && (prf_space > 2'(w))) begin
+            if (alloc[w] && (prf_space > 2'(w))) begin
                 for (integer unsigned i = 0; i < SIZE; i++) begin
                     if (used_bitmap[i] == '0) begin
                         new_paddr[w]    = BITS'(i);
@@ -87,8 +87,13 @@ import rv32im_types::*;
             aaddr_bitmap                <= '0;
             aaddr_bitmap[0]             <= '1;
         end else begin
-            if (alloc && !full)
-                used_bitmap[new_paddr]  <= '1;
+
+            if (alloc[0] && (prf_space != full)) begin
+                used_bitmap[new_paddr[0]]  <= '1;
+            end else if (alloc[1] && (prf_space != one_left)) begin
+                used_bitmap[new_paddr[1]]  <= '1;
+            end
+
             if (flush) begin
                 used_bitmap <= aaddr_bitmap;
             end

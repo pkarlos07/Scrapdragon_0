@@ -65,13 +65,13 @@ import rv32im_types::*;
             dispatch_stall = two_or_more;
         end else if ((prf_space == full)
                     || (rob_space == full)
-                    || ((lsq_full == full) && (i_type[0] == MEM))
+                    || ((lsq_space == full) && (i_type[0] == MEM))
                     || (is_dp_full[i_type[0]])
                     && (id_dp_instr[0].valid)) begin // if way 0 is invalid, don't stall all
             dispatch_stall = full;
         end else if ((prf_space == one_left)   
                     || (rob_space == one_left)
-                    || ((lsq_full == one_left) && (i_type[1] == MEM)) 
+                    || ((lsq_space == one_left) && (i_type[1] == MEM)) 
                     || (is_dp_full[i_type[1]])
                     || (i_type[0] == i_type[1]) // additionally, if both ways go to the same fu, then we can only send 1 per cycle
                     && (id_dp_instr[1].valid)) begin // if way 1 is invalid, don't stall half

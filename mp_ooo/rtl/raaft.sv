@@ -15,7 +15,7 @@ import rv32im_types::*;
     input   logic   [4:0]               rs1_addr        [NUM_WAYS],
     input   logic   [4:0]               rs2_addr        [NUM_WAYS],
     output  logic   [(PRF_BITS-1):0]    rs1_paddr       [NUM_WAYS],
-    output  logic   [(PRF_BITS-1):0]    rs1_paddr       [NUM_WAYS],
+    output  logic   [(PRF_BITS-1):0]    rs2_paddr       [NUM_WAYS],
 
     // Commit ports
     input   logic   [4:0]               cm_rd_addr      [COMMIT_WIDTH],
@@ -26,7 +26,7 @@ import rv32im_types::*;
 
     raaft_entry     data        [32];
     logic   [31:0]  rs1         [NUM_WAYS];
-    logic   [31:0]  rs1         [NUM_WAYS];
+    logic   [31:0]  rs2         [NUM_WAYS];
 
     always_comb begin
         for (integer i=0; i<COMMIT_WIDTH; i++) begin

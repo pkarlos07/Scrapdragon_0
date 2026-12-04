@@ -63,13 +63,13 @@ import rv32im_types::*;
     logic   [31:0]              prf_rs1_v               [NUM_WAYS];
     logic   [31:0]              prf_rs2_v               [NUM_WAYS];
     logic                       prf_rs1_valid           [NUM_WAYS];
-    logic                       prf_rs1_valid           [NUM_WAYS];
+    logic                       prf_rs2_valid           [NUM_WAYS];
     logic                       prf_alloc               [NUM_WAYS];
     logic   [(PRF_BITS-1):0]    prf_new_paddr           [NUM_WAYS];
     logic                       prf_dealloc             [COMMIT_WIDTH];
     logic   [(PRF_BITS-1):0]    prf_old_paddr           [COMMIT_WIDTH];
     logic   [(PRF_BITS-1):0]    prf_aaddr_validate      [COMMIT_WIDTH];
-    spac_T                      prf_space;
+    space_t                      prf_space;
     
     // raaft ports
     logic                       raaft_dp_we             [NUM_WAYS];
