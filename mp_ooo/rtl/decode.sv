@@ -13,7 +13,7 @@ import rv32im_types::*;
 
     input   space_t             dispatch_stall,                 
 
-    output  stage_reg_t         id_dp_instr
+    output  stage_reg_t         id_dp_instr         [NUM_WAYS]
 );
 
     logic   [31:0]      inst    [NUM_WAYS];
@@ -24,8 +24,15 @@ import rv32im_types::*;
     assign pc[1]           = ififo_data_o[1][31:0];
 
     always_comb begin
-        //ififo_pop_amount logic
-        ififo_pop_amount = NUM_WAYS'(dispatch_stall);
+        if (rst || flush ||
+            (id_dp_instr[0].valid && dispatch_stall == full)) begin
+            ififo_pop_amount = '0;
+        end else if (id_dp_instr[1].valid && dispatch_stall == one_left) begin
+            ififo_pop_amount = NUM_WAYS'(ififo_space != empty);
+        end else begin
+            ififo_pop_amount = ififo_space == empty
+                            ? '0 : NUM_WAYS'(ififo_space);
+    end
     end
 
     logic   [31:0]  i_imm   [NUM_WAYS];
@@ -156,7 +163,7 @@ import rv32im_types::*;
                     imm[w]         = b_imm[w];
                     alu_m1_sel[w]  = rs1_out;
                     alu_m2_sel[w]  = rs2_out;
-                    rs2_s[w]       = inst[24:20];
+                    rs2_s[w]       = inst[w][24:20];
                     next_cmp_op[w] = branch_f3_t'(funct3[w]);
                     rd_s[w]        = '0;
                     is_branch[w]   = 1'b1;
@@ -170,7 +177,7 @@ import rv32im_types::*;
             // alu op / cmp op selection
             br_en_to_rd_v[w] = 1'b0;
             if (opcode[w] == op_b_reg || opcode[w] == op_b_imm) begin
-                unique case (funct3)
+                unique case (funct3[w])
                     arith_f3_add:   next_alu_op[w] = (opcode[w] == op_b_reg && funct7[w][5]) ? alu_op_sub : alu_op_add; // need op_b_reg here
                     arith_f3_sll:   next_alu_op[w] = alu_op_sll;
                     arith_f3_xor:   next_alu_op[w] = alu_op_xor;
@@ -237,6 +244,7 @@ import rv32im_types::*;
         end else if (id_dp_instr[1].valid && dispatch_stall == one_left) begin
             // stalling half (we have to re-arrange)
             id_dp_instr[0]             <= id_dp_instr[1];
+            id_dp_instr[1]             <= id_dp_instr_next[0];
         end else begin
             // if we don't have to stall either
             id_dp_instr[0]             <= id_dp_instr_next[0];

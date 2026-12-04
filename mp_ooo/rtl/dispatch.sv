@@ -56,35 +56,38 @@ import rv32im_types::*;
     assign i_type[0] = id_dp_instr[0].i_type;
     assign i_type[1] = id_dp_instr[1].i_type;
 
+    logic       needs_reg       [NUM_WAYS];
+
     logic       dispatch_valid [NUM_WAYS];
     assign dispatch_valid[0] = !rst && !flush && id_dp_instr[0].valid && !(dispatch_stall == full);
     assign dispatch_valid[1] = dispatch_valid[0] && id_dp_instr[1].valid && (dispatch_stall == two_or_more);
  
     always_comb begin
+        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+            needs_reg[w]    = id_dp_instr[w].regf_we && id_dp_instr[w].rd_addr != '0;
+        end
         if (rst) begin
             dispatch_stall = two_or_more;
         end else if ((prf_space == full)
                     || (rob_space == full)
-                    || ((lsq_full == full) && (i_type[0] == MEM))
+                    || ((lsq_space == full) && (i_type[0] == MEM))
                     || (is_dp_full[i_type[0]])
                     && (id_dp_instr[0].valid)) begin // if way 0 is invalid, don't stall all
             dispatch_stall = full;
         end else if ((prf_space == one_left)   
                     || (rob_space == one_left)
-                    || ((lsq_full == one_left) && (i_type[1] == MEM)) 
+                    || ((lsq_space == one_left) && (i_type[1] == MEM)) 
                     || (is_dp_full[i_type[1]])
                     || (i_type[0] == i_type[1]) // additionally, if both ways go to the same fu, then we can only send 1 per cycle
                     && (id_dp_instr[1].valid)) begin // if way 1 is invalid, don't stall half
             dispatch_stall = one_left;
-        end else begin
-            dispatch_stall = two_or_more;
         end
     end
 
     always_comb begin
-        for (integer unsigned i=0; i<NUM_WAYS; i++) begin
-            raaft_rs1_addr[i]          = id_dp_instr.rs1_addr[i];
-            raaft_rs2_addr[i]          = id_dp_instr.rs2_addr[i];
+        for (integer unsigned i = 0; i < NUM_WAYS; i++) begin
+            raaft_rs1_addr[i]          = id_dp_instr[i].rs1_addr;
+            raaft_rs2_addr[i]          = id_dp_instr[i].rs2_addr;
             prf_rs1_s[i]               = raaft_rs1_paddr[i];
             prf_rs2_s[i]               = raaft_rs2_paddr[i];
             if (!dispatch_valid[i]) begin
@@ -166,19 +169,29 @@ import rv32im_types::*;
             dp_is_instr[i_type[1]].rs1_rdy     = '1;
             dp_is_instr[i_type[1]].rs2_rdy     = '1;
             dp_is_instr[i_type[1]].rd_paddr    = (id_dp_instr[1].regf_we && id_dp_instr[1].rd_addr != 5'd0) ? prf_new_paddr[1] : '0;
-            dp_is_instr[i_type[1]].rob_addr    = rob_idx[1]; 
+            dp_is_instr[i_type[1]].rob_addr    = rob_idx[1];
+
+            if (needs_reg[0] && id_dp_instr[0].rd_addr == id_dp_instr[1].rs1_addr) begin
+                dp_is_instr[i_type[1]].rs1_paddr = prf_new_paddr[0];
+                dp_is_instr[i_type[1]].rs1_valid = 1'b0;
+            end
+
+            if (needs_reg[0] && id_dp_instr[0].rd_addr == id_dp_instr[1].rs2_addr) begin
+                dp_is_instr[i_type[1]].rs2_paddr = prf_new_paddr[0];
+                dp_is_instr[i_type[1]].rs2_valid = 1'b0;
+            end 
         end
     end
 
     // always_ff @(posedge clk) begin
     //     $display(
-    //             "DISPATCH: dispatch_stall=%b rs_full=%b i_type=%1d prf_full=%b rob_full=%b lsq_full=%b addr=%h flush=%b",
+    //             "DISPATCH: dispatch_stall=%b rs_full=%b i_type=%1d prf_full=%b rob_full=%b lsq_space=%b addr=%h flush=%b",
     //             dispatch_stall,
     //             is_dp_full[i_type],
     //             i_type,
     //             prf_full,
     //             rob_full,
-    //             lsq_full,
+    //             lsq_space,
     //             id_dp_instr.pc,
     //             flush
     //         );

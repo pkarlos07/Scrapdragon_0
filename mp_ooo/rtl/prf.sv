@@ -26,8 +26,8 @@ import rv32im_types::*;
     input   logic   [31:0]          rd_v            [WPORTS],
     
     // alloc/dealloc ports
-    input   logic                   alloc,          [NUM_WAYS]
-    output  logic   [(BITS-1):0]    new_paddr,      [NUM_WAYS]
+    input   logic                   alloc           [NUM_WAYS],
+    output  logic   [(BITS-1):0]    new_paddr       [NUM_WAYS],
     input   logic                   dealloc         [COMMIT_WIDTH],
     input   logic   [(BITS-1):0]    old_paddr       [COMMIT_WIDTH],
     input   logic   [(BITS-1):0]    aaddr_validate  [COMMIT_WIDTH],     // sent from commit, sends this when it validates an instruction
@@ -42,7 +42,6 @@ import rv32im_types::*;
     logic   [(SIZE-1):0]    aaddr_bitmap; 
     // bitmap of addresses that are currently 'valid' i.e. rd_v has been committed (in case of flush, used_bitmap becomes aaddr_bitmap)
     //      an aaddr is marked 'valid' if aaddr_validate is asserted on a commit, and it remains that way until deallocated
-    logic                   empty;
 
     // write logic
     always_ff @(posedge clk) begin
@@ -51,31 +50,30 @@ import rv32im_types::*;
                 data[i]                 <= '0;
             end
         end else begin
-            for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
-                if (alloc[w] && (prf_space > 2'(w)) && new_paddr[w] != '0) begin
-                    data[new_paddr].valid   <= '0;
+            for (integer i = 0; i < WPORTS; i++) begin
+                if (prf_wmask[i] && rd_s[i] != '0) begin
+                    data[rd_s[i]].value     <= rd_v[i];
+                    data[rd_s[i]].valid     <= '1;
                 end
-                for (integer i = 0; i < WPORTS; i++) begin
-                    if (prf_wmask[i] && rd_s[i] != '0) begin
-                        data[rd_s[i]].value <= rd_v[i];
-                        data[rd_s[i]].valid <= '1;
-                    end
+            end
+            for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+                if (alloc[w]) begin
+                    data[new_paddr[w]].valid    <= '0;
                 end
             end
         end
     end
 
     // allocation assignment logic
+    // CHANGE ME FOR N-WAY
     always_comb begin
-        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
-            new_paddr[w]                = '0;
-            if (alloc && (prf_space > 2'(w))) begin
-                for (integer unsigned i = 0; i < SIZE; i++) begin
-                    if (used_bitmap[i] == '0) begin
-                        new_paddr[w]    = BITS'(i);
-                    end
-                end
-            end
+        new_paddr[0]    = '0;
+        new_paddr[1]    = '0;
+        for (integer i = 1; i < SIZE; i++) begin
+            if (!used_bitmap[i])
+                new_paddr[0] = BITS'(i);
+            if (!used_bitmap[SIZE-i])
+                new_paddr[1] = BITS'(SIZE-i);
         end
     end
 
@@ -87,13 +85,16 @@ import rv32im_types::*;
             aaddr_bitmap                <= '0;
             aaddr_bitmap[0]             <= '1;
         end else begin
-            if (alloc && !full)
-                used_bitmap[new_paddr]  <= '1;
+            for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+                if (alloc[w])
+                    used_bitmap[new_paddr[w]]   <= '1;
+            end
             if (flush) begin
                 used_bitmap <= aaddr_bitmap;
             end
+
             for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-                if (dealloc[i] && !empty) begin
+                if (dealloc[i]) begin
                     if (old_paddr[i] != '0) begin // never invalidate x0
                         used_bitmap[old_paddr[i]]       <= '0;
                         aaddr_bitmap[old_paddr[i]]      <= '0;
@@ -144,15 +145,14 @@ import rv32im_types::*;
         end
     end
 
-    assign empty    = (used_bitmap == '0);
     always_comb begin
         // count free spots to determine space
-        unique case (~used_bitmap)
-            32'd0:      prf_space = full;
-            32'd1:      prf_space = one_left;
-            32'd2:      prf_space = two_or_more;
-            default:    prf_space = two_or_more;
-        endcase
+        if (&used_bitmap)
+            prf_space   = full;
+        else if ($onehot(!used_bitmap))
+            prf_space   = one_left;
+        else
+            prf_space   = two_or_more;
     end
 
 endmodule : prf

@@ -20,7 +20,7 @@ import rv32im_types::*;
 
     input   logic   [31:0]              forwarding_broadcast_data   [BROADCAST_WIDTH],
     input   logic   [(PRF_BITS-1):0]    forwarding_broadcast_addr   [BROADCAST_WIDTH],
-    input   logic   [(BROADCAST_WIDTH-1):0] forwarding_broadcast_valid
+    input   logic                       forwarding_broadcast_valid  [BROADCAST_WIDTH]
 );
     stage_reg_t queue   [DEPTH];
     stage_reg_t data_i_forwarded;

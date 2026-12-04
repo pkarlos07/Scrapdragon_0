@@ -26,13 +26,14 @@ import rv32im_types::*;
     output  logic   [(LSQ_BITS-1):0]    lsq_flush_tail
 );
 
+assign prf_old_paddr = raaft_old_paddr;
+
 always_comb begin
     for (integer i=0; i<COMMIT_WIDTH; i++) begin
         raaft_cm_rd_addr[i]     = '0;
         raaft_new_aaddr[i]      = '0;
         raaft_cm_we[i]          = '0;
         prf_dealloc[i]          = '0;
-        prf_old_paddr[i]        = '0;
         prf_aaddr_validate[i]   = '0;
         lsq_commit_idx[i]       = '0;
     end
@@ -43,14 +44,13 @@ always_comb begin
     lsq_commit          = '0;
     lsq_flush_tail      = '0;
     for (integer i=0; i<COMMIT_WIDTH; i++) begin // commit until we find a waiting instruction
-        if (cm_rob_entry[i].done) begin
+        if (cm_rob_entry[i].done && cm_rob_entry[i].valid) begin
             rob_commit = rob_commit + 1'd1;
             raaft_cm_rd_addr[i] = cm_rob_entry[i].rd_aaddr;
             raaft_new_aaddr[i] = cm_rob_entry[i].rd_paddr;
-            raaft_cm_we[i] = 1'b1;
-            prf_old_paddr[i] = raaft_old_paddr[i];
+            raaft_cm_we[i] = cm_rob_entry[i].rd_aaddr != 5'd0;
             prf_aaddr_validate[i] = cm_rob_entry[i].rd_paddr;
-            prf_dealloc[i] = 1'b1;
+            prf_dealloc[i] = raaft_cm_we[i];
             if (cm_rob_entry[i].is_branch && (cm_rob_entry[i].br_prediction != cm_rob_entry[i].br_taken)) begin
                 // if we miss a branch
                 flush        = '1;

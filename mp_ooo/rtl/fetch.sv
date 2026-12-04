@@ -10,46 +10,57 @@ import rv32im_types::*;
 
     output  logic   [31:0]          icache_addr,
     output  logic   [3:0]           icache_rmask,
-    input   logic   [(RISZE-1):0]   icache_rdata,
+    input   logic   [(RSIZE-1):0]   icache_rdata,
     input   logic                   icache_resp,
 
     output  logic   [64:0]          ififo_data_i    [NUM_WAYS],
     output  logic                   ififo_push,
+    input   logic                   ififo_full,
     input   space_t                 ififo_space,
     input   logic                   br_fetch,
     input   logic                   br_prediction,
     input   logic   [31:0]          br_fetch_addr
 ); 
 
-    // TODO: N-WAY PARAMETERIZE ME
+    localparam logic [31:0] RESET_PC    = 32'haaaaa000;
 
     logic   [31:0]  pc;
     logic   [31:0]  pc_next;
 
     logic           fetch;
-    logic   [64:0]  inst_packet;
 
     logic           stale_fetch;
 
     assign fetch        = (icache_resp) && !ififo_full && !stale_fetch;
-    assign inst_packet  = {br_prediction, icache_rdata, pc};
-
     assign ififo_push   = (!rst && icache_resp && !ififo_full && !flush && !stale_fetch);
-    assign ififo_data_i = inst_packet;
+
+    always_comb begin
+        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+            ififo_data_i[w] = {
+                br_prediction,
+                icache_rdata[32*w +: 32],
+                (pc + 32'd4 * w)
+            };
+        end
+    end
 
     // static
     always_comb begin
-        pc_next = (br_fetch) ? br_fetch_addr : (pc + 'd4);
+        pc_next     = pc;
+        if (br_fetch)
+            pc_next = br_fetch_addr;
+        else if (ififo_push)
+            pc_next = pc + (4 * NUM_WAYS);
     end
 
     // fetch instruction
     always_comb begin
         if (rst) begin
-            icache_addr        = 32'haaaaa000;
-            icache_rmask       = 4'b0000;
+            icache_addr     = RESET_PC;
+            icache_rmask    = 4'b0000;
         end else begin
-            icache_rmask       = 4'b1111;
-            icache_addr    = (fetch || br_fetch) ? pc_next : pc;
+            icache_rmask    = 4'b1111;
+            icache_addr     = (fetch || br_fetch) ? pc_next : pc;
         end
     end
 
@@ -69,7 +80,7 @@ import rv32im_types::*;
         //         ififo_full
         //     );
         if (rst)
-            pc      <= 32'haaaaa000;
+            pc      <= RESET_PC;
         else if (fetch || br_fetch)
             pc      <= pc_next;
     end
@@ -79,12 +90,10 @@ import rv32im_types::*;
     always_ff @(posedge clk) begin
         if (rst) begin
             stale_fetch <= '0;
-        end else begin
-            if (flush) begin
-                stale_fetch <= '1;
-            end else if (stale_fetch && icache_resp) begin
-                stale_fetch <= '0;
-            end
+        end else if (flush) begin
+            stale_fetch <= !icache_resp;
+        end else if (icache_resp) begin
+            stale_fetch <= '0;
         end
     end
 

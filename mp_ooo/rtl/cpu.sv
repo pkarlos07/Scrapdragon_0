@@ -24,7 +24,7 @@ import rv32im_types::*;
     // icache ports
     logic   [31:0]              icache_addr;
     logic   [3:0]               icache_rmask;
-    logic   [31:0]              icache_rdata;
+    logic   [(NUM_WAYS*32-1):0] icache_rdata;
     logic                       icache_resp;
     logic   [31:0]              icache_dram_addr;
     logic                       icache_dram_read;
@@ -53,9 +53,10 @@ import rv32im_types::*;
     logic                       ififo_push;
     logic   [NUM_WAYS-1:0]      ififo_pop_amount;
     space_t                     ififo_space;
+    logic                       ififo_full;
 
     // prf ports
-    logic   [(PRF_WPORTS-1):0]  prf_wmask;
+    logic                       prf_wmask               [PRF_WPORTS];
     logic   [(PRF_BITS-1):0]    prf_rd_s                [PRF_WPORTS];
     logic   [31:0]              prf_rd_v                [PRF_WPORTS];   
     logic   [(PRF_BITS-1):0]    prf_rs1_s               [NUM_WAYS];
@@ -63,13 +64,13 @@ import rv32im_types::*;
     logic   [31:0]              prf_rs1_v               [NUM_WAYS];
     logic   [31:0]              prf_rs2_v               [NUM_WAYS];
     logic                       prf_rs1_valid           [NUM_WAYS];
-    logic                       prf_rs1_valid           [NUM_WAYS];
+    logic                       prf_rs2_valid           [NUM_WAYS];
     logic                       prf_alloc               [NUM_WAYS];
     logic   [(PRF_BITS-1):0]    prf_new_paddr           [NUM_WAYS];
     logic                       prf_dealloc             [COMMIT_WIDTH];
     logic   [(PRF_BITS-1):0]    prf_old_paddr           [COMMIT_WIDTH];
     logic   [(PRF_BITS-1):0]    prf_aaddr_validate      [COMMIT_WIDTH];
-    spac_T                      prf_space;
+    space_t                     prf_space;
     
     // raaft ports
     logic                       raaft_dp_we             [NUM_WAYS];
@@ -102,9 +103,9 @@ import rv32im_types::*;
 
     // lsq ports
     space_t                     lsq_space;
-    logic   [(LSQ_BITS-1):0]    lsq_idx;
-    lsq_entry                   dp_lsq_entry;
-    logic                       create_lsq_entry;
+    logic   [(LSQ_BITS-1):0]    lsq_idx                 [NUM_WAYS];
+    lsq_entry                   dp_lsq_entry            [NUM_WAYS];
+    logic                       create_lsq_entry        [NUM_WAYS];
     logic   [COMMIT_BITS:0]     lsq_commit;
     logic   [(LSQ_BITS-1):0]    lsq_commit_idx          [COMMIT_WIDTH]; 
     logic   [(LSQ_BITS-1):0]    mem_lsq_idx;
@@ -209,9 +210,9 @@ import rv32im_types::*;
         .data_i(ififo_data_i),
         .data_o(ififo_data_o),
         .push(ififo_push),
-        .pop(ififo_pop),
+        .pop_amount(ififo_pop_amount),
         .full(ififo_full),
-        .empty(ififo_empty)
+        .space(ififo_space)
     );
 
     // physical register file
@@ -257,7 +258,9 @@ import rv32im_types::*;
         .*
     );
 
-    lsq lsq (
+    lsq #(
+      .NUM_WAYS(NUM_WAYS)  
+    ) lsq (
         .*
     );
         

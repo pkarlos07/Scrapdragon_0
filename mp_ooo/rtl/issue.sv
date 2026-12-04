@@ -6,23 +6,23 @@ import rv32im_types::*;
     parameter FUNCTIONAL_UNITS = BROADCAST_WIDTH
 )
 (
-    input   logic                   clk,
-    input   logic                   rst,
-    input   logic                   flush,
+    input   logic                       clk,
+    input   logic                       rst,
+    input   logic                       flush,
 
     input   logic   [31:0]              forwarding_broadcast_data   [BROADCAST_WIDTH],
     input   logic   [(PRF_BITS-1):0]    forwarding_broadcast_addr   [BROADCAST_WIDTH],
-    input   logic   [(BROADCAST_WIDTH-1):0] forwarding_broadcast_valid,
+    input   logic                       forwarding_broadcast_valid  [BROADCAST_WIDTH],
 
     // we need to take inputs from decode and send some messages back
-    input   stage_reg_t             dp_is_instr                 [FUNCTIONAL_UNITS],
-    input   logic                   dp_is_valid                 [FUNCTIONAL_UNITS],
-    output  logic                   is_dp_full                  [FUNCTIONAL_UNITS],
+    input   stage_reg_t                 dp_is_instr                 [FUNCTIONAL_UNITS],
+    input   logic                       dp_is_valid                 [FUNCTIONAL_UNITS],
+    output  logic                       is_dp_full                  [FUNCTIONAL_UNITS],
 
 
     // is_fu_instr goes to the functional unit, 
-    output  stage_reg_t             is_fu_instr                 [FUNCTIONAL_UNITS],
-    input   logic                   fu_ready                    [FUNCTIONAL_UNITS]
+    output  stage_reg_t                 is_fu_instr                 [FUNCTIONAL_UNITS],
+    input   logic                       fu_ready                    [FUNCTIONAL_UNITS]
 );
 
     logic           push            [FUNCTIONAL_UNITS];

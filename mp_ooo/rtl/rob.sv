@@ -34,8 +34,8 @@ import rv32im_types::*;
     rob_entry                   data            [ROB_SIZE];     
     logic   [(ROB_BITS-1):0]    head_ptr;                           // Points to next entry to commit
     logic   [(ROB_BITS-1):0]    tail_ptr;                           // Points to next avaliable
-    logic   [(ROB_BITS-1):0]    next_head_ptr   [COMMIT_WIDTH+1];   // head_ptr+0 = next_head_ptr[0], head_ptr+1 = next_head_ptr[1], etc
-    logic   [(ROB_BITS-1):0]    next_tail_ptr   [COMMIT_WIDTH+1];   // same as above (most entries get optimized out)
+    logic   [(ROB_BITS-1):0]    next_head_ptr   [COMMIT_WIDTH + 1]; // head_ptr+0 = next_head_ptr[0], head_ptr+1 = next_head_ptr[1], etc
+    logic   [(ROB_BITS-1):0]    next_tail_ptr   [COMMIT_WIDTH + 1]; // same as above (most entries get optimized out)
 
     assign mem_rob_entry = data[mem_rob_idx];
 
@@ -47,7 +47,6 @@ import rv32im_types::*;
         unique case (head_ptr)
             next_tail_ptr[1]:   rob_space = full;
             next_tail_ptr[2]:   rob_space = one_left;
-            next_head_ptr[3]:   rob_space = two_or_more;
             default:            rob_space = two_or_more;
         endcase
     end
@@ -113,10 +112,10 @@ import rv32im_types::*;
 
             // writing from dispatch (just 1 for right now, need to modify for superscalar)
             for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
-                if (rob_create_entry[w] && (rob_space > 2'(w))) begin
-                    data[tail_ptr]  <= dp_rob_entry[w];
-                    data[tail_ptr].done <= '0;
-                    tail_ptr        <= next_tail_ptr[w + 1];
+                if (rob_create_entry[w] && (rob_space > space_t'(w))) begin
+                    data[next_tail_ptr[w]]      <= dp_rob_entry[w];
+                    data[next_tail_ptr[w]].done <= '0;
+                    tail_ptr                    <= next_tail_ptr[w + 1];
                 end
             end
 
