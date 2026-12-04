@@ -85,10 +85,20 @@ import rv32im_types::*;
             aaddr_bitmap                <= '0;
             aaddr_bitmap[0]             <= '1;
         end else begin
+<<<<<<< HEAD
             for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
                 if (alloc[w])
                     used_bitmap[new_paddr[w]]   <= '1;
             end
+=======
+
+            if (alloc[0] && (prf_space != full)) begin
+                used_bitmap[new_paddr[0]]  <= '1;
+            end else if (alloc[1] && (prf_space != one_left)) begin
+                used_bitmap[new_paddr[1]]  <= '1;
+            end
+
+>>>>>>> 8a7de54f9ac269a4e6ca200ab64faa42e2c3b055
             if (flush) begin
                 used_bitmap <= aaddr_bitmap;
             end
