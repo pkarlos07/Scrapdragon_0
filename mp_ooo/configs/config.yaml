@@ -18,12 +18,12 @@ common_synthesis: &common_synthesis
   syn_script: dc/synthesis.tcl
   constraint_file: constraints/default.sdc
 
-  compile_ultra: false
-  ungroup: false
-  gate_clock: false
-  retime: false
+  compile_ultra: true
+  ungroup: true
+  gate_clock: true
+  retime: true
   min_power: false
-  compile_iterations: 0
+  compile_iterations: 3
 
   power_script: dc/power.tcl
   scope: tb_wrapper/dut

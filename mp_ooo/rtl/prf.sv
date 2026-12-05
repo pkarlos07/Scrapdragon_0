@@ -5,7 +5,7 @@ import rv32im_types::*;
     parameter BITS = PRF_BITS,
     parameter WPORTS = 4,
     parameter COMMIT_WIDTH = 4,
-    parameter LOAD_PORT = WPORTS-1
+    parameter NUM_WAYS = 2
 )
 (
     input   logic                   clk,
@@ -13,33 +13,35 @@ import rv32im_types::*;
     input   logic                   flush,
 
     // read ports
-    input   logic   [(BITS-1):0]    rs1_s, rs2_s,
-    output  logic   [31:0]          rs1_v, rs2_v,
-    output  logic                   prf_rs1_valid, prf_rs2_valid,
+    input   logic   [(BITS-1):0]    rs1_s           [NUM_WAYS],
+    input   logic   [(BITS-1):0]    rs2_s           [NUM_WAYS],
+    output  logic   [31:0]          rs1_v           [NUM_WAYS],
+    output  logic   [31:0]          rs2_v           [NUM_WAYS],
+    output  logic                   prf_rs1_valid   [NUM_WAYS], 
+    output  logic                   prf_rs2_valid   [NUM_WAYS],
 
     // write ports
-    input   logic   [(WPORTS-1):0]  prf_wmask,
-    input   logic   [(BITS-1):0]    rd_s        [WPORTS],
-    input   logic   [31:0]          rd_v        [WPORTS],
+    input   logic                   prf_wmask       [WPORTS],
+    input   logic   [(BITS-1):0]    rd_s            [WPORTS],
+    input   logic   [31:0]          rd_v            [WPORTS],
     
     // alloc/dealloc ports
-    input   logic                   alloc,
-    output  logic   [(BITS-1):0]    new_paddr,
+    input   logic                   alloc           [NUM_WAYS],
+    output  logic   [(BITS-1):0]    new_paddr       [NUM_WAYS],
     input   logic                   dealloc         [COMMIT_WIDTH],
     input   logic   [(BITS-1):0]    old_paddr       [COMMIT_WIDTH],
     input   logic   [(BITS-1):0]    aaddr_validate  [COMMIT_WIDTH],     // sent from commit, sends this when it validates an instruction
-    output  logic                   prf_full
+    output  space_t                 prf_space
 );
 
     prf_entry               data        [SIZE];
-    logic   [31:0]          rs1, rs2;
+    logic   [31:0]          rs1         [NUM_WAYS];
+    logic   [31:0]          rs2         [NUM_WAYS];
 
     logic   [(SIZE-1):0]    used_bitmap;
     logic   [(SIZE-1):0]    aaddr_bitmap; 
     // bitmap of addresses that are currently 'valid' i.e. rd_v has been committed (in case of flush, used_bitmap becomes aaddr_bitmap)
     //      an aaddr is marked 'valid' if aaddr_validate is asserted on a commit, and it remains that way until deallocated
-    logic                   full, empty;
-    assign prf_full = full;
 
     // write logic
     always_ff @(posedge clk) begin
@@ -48,27 +50,30 @@ import rv32im_types::*;
                 data[i]                 <= '0;
             end
         end else begin
-            if (alloc && !full && new_paddr != '0) begin
-                data[new_paddr].valid   <= '0;
-            end
             for (integer i = 0; i < WPORTS; i++) begin
                 if (prf_wmask[i] && rd_s[i] != '0) begin
-                    data[rd_s[i]].value <= rd_v[i];
-                    data[rd_s[i]].valid <= '1;
+                    data[rd_s[i]].value     <= rd_v[i];
+                    data[rd_s[i]].valid     <= '1;
+                end
+            end
+            for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+                if (alloc[w]) begin
+                    data[new_paddr[w]].valid    <= '0;
                 end
             end
         end
     end
 
     // allocation assignment logic
+    // CHANGE ME FOR N-WAY
     always_comb begin
-        new_paddr               = '0;
-        if (alloc && !full) begin
-            for (integer unsigned i = 0; i < SIZE; i++) begin
-                if (used_bitmap[i] == '0) begin
-                    new_paddr   = BITS'(i);
-                end
-            end
+        new_paddr[0]    = '0;
+        new_paddr[1]    = '0;
+        for (integer i = 1; i < SIZE; i++) begin
+            if (!used_bitmap[i])
+                new_paddr[0] = BITS'(i);
+            if (!used_bitmap[SIZE-i])
+                new_paddr[1] = BITS'(SIZE-i);
         end
     end
 
@@ -80,13 +85,16 @@ import rv32im_types::*;
             aaddr_bitmap                <= '0;
             aaddr_bitmap[0]             <= '1;
         end else begin
-            if (alloc && !full)
-                used_bitmap[new_paddr]  <= '1;
+            for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+                if (alloc[w])
+                    used_bitmap[new_paddr[w]]   <= '1;
+            end
             if (flush) begin
                 used_bitmap <= aaddr_bitmap;
             end
+
             for (integer i = 0; i < COMMIT_WIDTH; i++) begin
-                if (dealloc[i] && !empty) begin
+                if (dealloc[i]) begin
                     if (old_paddr[i] != '0) begin // never invalidate x0
                         used_bitmap[old_paddr[i]]       <= '0;
                         aaddr_bitmap[old_paddr[i]]      <= '0;
@@ -110,32 +118,41 @@ import rv32im_types::*;
     // read logic
     // and logic for reading while writing
     always_comb begin
-        rs1 = data[rs1_s].value;
-        rs2 = data[rs2_s].value;
-        prf_rs1_valid = (rs1_s == '0) ? 1'b1 : data[rs1_s].valid;
-        prf_rs2_valid = (rs2_s == '0) ? 1'b1 : data[rs2_s].valid;
-        for (integer i = 0; i < WPORTS; i++) begin
-            if (prf_wmask[i] && rd_s[i] != '0) begin
-                if (rd_s[i] == rs1_s) begin
-                    rs1             = rd_v[i];
-                    prf_rs1_valid   = 1'b1;
-                end
-                if (rd_s[i] == rs2_s) begin
-                    rs2             = rd_v[i];
-                    prf_rs2_valid   = 1'b1;
+        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+            rs1[w] = data[rs1_s[w]].value;
+            rs2[w] = data[rs2_s[w]].value;
+            prf_rs1_valid[w] = (rs1_s[w] == '0) ? 1'b1 : data[rs1_s[w]].valid;
+            prf_rs2_valid[w] = (rs2_s[w] == '0) ? 1'b1 : data[rs2_s[w]].valid;
+            for (integer i = 0; i < WPORTS; i++) begin
+                if (prf_wmask[i] && rd_s[i] != '0) begin
+                    if (rd_s[i] == rs1_s[w]) begin
+                        rs1[w]              = rd_v[i];
+                        prf_rs1_valid[w]    = 1'b1;
+                    end
+                    if (rd_s[i] == rs2_s[w]) begin
+                        rs2[w]              = rd_v[i];
+                        prf_rs2_valid[w]    = 1'b1;
+                    end
                 end
             end
-        end
-        if (rst) begin
-            rs1_v                   = 'x;
-            rs2_v                   = 'x;
-        end else begin
-            rs1_v                   = (rs1_s != '0) ? rs1 : '0;
-            rs2_v                   = (rs2_s != '0) ? rs2 : '0;
+            if (rst) begin
+                rs1_v[w]    = 'x;
+                rs2_v[w]    = 'x;
+            end else begin
+                rs1_v[w]    = (rs1_s[w] != '0) ? rs1[w] : '0;
+                rs2_v[w]    = (rs2_s[w] != '0) ? rs2[w] : '0;
+            end
         end
     end
 
-    assign empty    = (used_bitmap == '0);
-    assign full     = (used_bitmap == '1);
+    always_comb begin
+        // count free spots to determine space
+        if (&used_bitmap)
+            prf_space   = full;
+        else if ($countones(~used_bitmap) == 32'b1)
+            prf_space   = one_left;
+        else
+            prf_space   = two_or_more;
+    end
 
 endmodule : prf

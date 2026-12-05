@@ -2,25 +2,29 @@ module icache
 import rv32im_types::*;
 #(
     parameter NUM_WAYS      = 4,
-    parameter WAY_BITS      = $clog2(NUM_WAYS)
+    parameter WAY_BITS      = $clog2(NUM_WAYS),
+    parameter SUP_WAYS      = 2, // NOTE, MAXES OUT AT 8 (cacheline size)
+    parameter RSIZE         = 32 * SUP_WAYS
 )
 (
-    input   logic               clk,
-    input   logic               rst,
+    input   logic                   clk,
+    input   logic                   rst,
 
     // cpu side signals, ufp -> upward facing port
-    input   logic   [31:0]      ufp_addr,
-    input   logic   [3:0]       ufp_rmask,
-    output  logic   [31:0]      ufp_rdata,
-    output  logic               ufp_resp,
+    input   logic   [31:0]          ufp_addr,
+    input   logic   [3:0]           ufp_rmask,
+    output  logic   [(RSIZE-1):0]   ufp_rdata,
+    output  logic                   ufp_resp,
+    output  logic                   ufp_crosses_boundary,
 
     // arbiter side signals, dfp -> downward facing port
-    output  logic   [31:0]      dram_addr,
-    output  logic               dram_read,
-    input   logic   [255:0]     dram_rdata,
-    input   logic               dram_rvalid,
-    input   logic               dram_ready
+    output  logic   [31:0]          dram_addr,
+    output  logic                   dram_read,
+    input   logic   [255:0]         dram_rdata,
+    input   logic                   dram_rvalid,
+    input   logic                   dram_ready
 );
+
     // input registers
     logic   [3:0]       rmask;
     logic   [31:0]      addr;
@@ -64,6 +68,9 @@ import rv32im_types::*;
     logic   [3:0]      set_reg;
     assign set_reg = (accept_request) ? ufp_addr[8:5] : set;
 
+    // used to determine if we are past the cacheline boundary
+    assign ufp_crosses_boundary = ({1'b0, addr[4:2]} + 4'(SUP_WAYS)) > 4'd8;
+
     // cache data
     // generate NUM_WAYS ways (each with length of num sets)
     generate for (genvar i = 0; i < NUM_WAYS; i++) begin : arrays
@@ -102,7 +109,7 @@ import rv32im_types::*;
         .clk            (clk),
         .rst            (rst),
         .update_plru    (update_plru),
-        .set            (set_reg),
+        .set            (set),
         .plru_input_way (plru_input_way),
         .plru_evict_way (victim_way)
     );
@@ -134,7 +141,9 @@ import rv32im_types::*;
                 // hit so combinationally assign output
                 ufp_resp        = '1;
                 update_plru     = '1;
-                ufp_rdata       = data_out[hit_way][addr[4:2]*32 +: 32];
+                ufp_rdata       = (ufp_crosses_boundary) // if we cross the boundary, make sure the MSB is the addr that we actually request
+                                ? {32'd0, data_out[hit_way][addr[4:2]*32 +: 32]}
+                                : data_out[hit_way][addr[4:2]*32 +: RSIZE];
             end else begin // Stage 2: Receive data from dram, set into cache
                 // clean miss, send memory request
                 dram_addr       = {addr[31:5], 5'b0};
@@ -154,9 +163,11 @@ import rv32im_types::*;
             valid_web[victim_way_reg]   = '0;
 
             ufp_resp                    = '1;
-            ufp_rdata                   = data_din[addr[4:2]*32 +: 32];
-
+            ufp_rdata                   = (ufp_crosses_boundary) // if we cross the boundary, make sure the MSB is the addr that we actually request
+                                        ? {32'd0, dram_rdata[addr[4:2]*32 +: 32]}
+                                        : dram_rdata[addr[4:2]*32 +: RSIZE];
             update_plru                 = '1;
+           
             plru_input_way              = victim_way_reg;
         end
     end

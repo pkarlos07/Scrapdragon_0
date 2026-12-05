@@ -7,6 +7,7 @@ package rv32im_types;
     localparam LSQ_SIZE = 8;
     localparam LSQ_BITS = $clog2(LSQ_SIZE);
     localparam COMMIT_WIDTH = 4;
+    localparam COMMIT_BITS = $clog2(COMMIT_WIDTH);
 
     typedef enum logic {
         rs1_out = 1'b0,
@@ -24,6 +25,13 @@ package rv32im_types;
         pred_in = 2'b10,
         rst_in  = 2'b11
     } pc_mux_sel_t;
+
+    typedef enum logic [1:0] {
+        full            = 2'b00,
+        one_left        = 2'b01,
+        two_or_more     = 2'b10,
+        empty           = 2'b11
+    } space_t;
 
     // we don't need this type since mem and int have their own writebacks
     /*typedef enum logic {
@@ -165,7 +173,6 @@ package rv32im_types;
     } inst_type;
 
     typedef struct packed {
-        logic                       valid;
         logic   [(PRF_BITS-1):0]    aaddr;
         logic   [(PRF_BITS-1):0]    paddr;
     } raaft_entry; // fun name for rat + arf

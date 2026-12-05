@@ -1,46 +1,49 @@
 module lsq
 import rv32im_types::*;
+#(
+    parameter NUM_WAYS = 2
+)
 (
-    input   logic                   clk,
-    input   logic                   rst, flush,
+    input   logic                       clk,
+    input   logic                       rst, flush,
 
     // ports to assign lsq entry in dispatch
-    output  logic                               lsq_full,
-    output  logic   [(LSQ_BITS-1):0]            lsq_idx,
-    input   lsq_entry                           dp_lsq_entry,
-    input   logic                               create_lsq_entry,
+    output  space_t                     lsq_space,
+    output  logic   [(LSQ_BITS-1):0]    lsq_idx             [NUM_WAYS],
+    input   lsq_entry                   dp_lsq_entry        [NUM_WAYS],
+    input   logic                       create_lsq_entry    [NUM_WAYS],
 
     // commit ports
-    input   logic   [($clog2(COMMIT_WIDTH)):0]  lsq_commit,
-    input   logic   [(LSQ_BITS-1):0]            lsq_commit_idx  [COMMIT_WIDTH],
-    input   logic    [LSQ_BITS-1:0]             lsq_flush_tail,
+    input   logic   [COMMIT_BITS:0]     lsq_commit,
+    input   logic   [(LSQ_BITS-1):0]    lsq_commit_idx      [COMMIT_WIDTH],
+    input   logic   [LSQ_BITS-1:0]      lsq_flush_tail,
 
     // ports for mem funcitonal unit
-    input   logic   [(LSQ_BITS-1):0]            mem_lsq_idx,
-    input   lsq_entry                           mem_lsq_entry,
-    input   logic                               mem_lsq_edit,
+    input   logic   [(LSQ_BITS-1):0]    mem_lsq_idx,
+    input   lsq_entry                   mem_lsq_entry,
+    input   logic                       mem_lsq_edit,
 
     // writeback ports for forwarding
-    output  lsq_entry                           lsq_wb_entry,
-    output  logic                               wb_lsq_valid,
+    output  lsq_entry                   lsq_wb_entry,
+    output  logic                       wb_lsq_valid,
 
     // rob head ptr for loads (wrong path reads)
-    input   logic   [(ROB_BITS-1):0]            rob_head_ptr,
+    input   logic   [(ROB_BITS-1):0]    rob_head_ptr,
 
     // dcache access ports
-    output  logic   [31:0]          dcache_addr,
-    output  logic   [3:0]           dcache_rmask,
-    output  logic   [3:0]           dcache_wmask,
-    input   logic   [31:0]          dcache_rdata,
-    output  logic   [31:0]          dcache_wdata,
-    input   logic                   dcache_resp
+    output  logic   [31:0]              dcache_addr,
+    output  logic   [3:0]               dcache_rmask,
+    output  logic   [3:0]               dcache_wmask,
+    input   logic   [31:0]              dcache_rdata,
+    output  logic   [31:0]              dcache_wdata,
+    input   logic                       dcache_resp
 );
 
     lsq_entry                   data            [LSQ_SIZE];     
     logic   [(LSQ_BITS-1):0]    head_ptr;                           // Points to next entry to commit
     logic   [(LSQ_BITS-1):0]    tail_ptr;                           // Points to next avaliable
-    logic   [(LSQ_BITS-1):0]    next_head_ptr;                      
-    logic   [(LSQ_BITS-1):0]    next_tail_ptr;
+    logic   [(LSQ_BITS-1):0]    next_head_ptr   [NUM_WAYS + 1];                      
+    logic   [(LSQ_BITS-1):0]    next_tail_ptr   [NUM_WAYS + 1];
 
     logic   [(LSQ_BITS-1):0]    last_commit_idx;
 
@@ -49,15 +52,26 @@ import rv32im_types::*;
 
     logic   lsq_empty;
     assign lsq_empty    = (tail_ptr == head_ptr);
-    assign lsq_full     = (next_tail_ptr == head_ptr);
 
-    assign lsq_idx      = tail_ptr;
+    // CHANGE ME FOR N-WAY
+    assign lsq_idx[0] = tail_ptr;
+    assign lsq_idx[1] = create_lsq_entry[0] ? next_tail_ptr[1] : tail_ptr;
 
     always_comb begin
-        next_head_ptr   = (head_ptr == LSQ_BITS'(LSQ_SIZE - 1'd1))
-                     ? '0 : head_ptr + 1'd1;
-        next_tail_ptr   = (tail_ptr == LSQ_BITS'(LSQ_SIZE - 1'd1))
-                     ? '0 : tail_ptr + 1'd1;
+        next_head_ptr[0] = head_ptr;
+        next_tail_ptr[0] = tail_ptr;
+        for (integer unsigned w = 1; w < unsigned'(NUM_WAYS+1); w++) begin
+            next_head_ptr[w]    = (next_head_ptr[w - 1] == LSQ_BITS'(LSQ_SIZE - 1'd1))
+                        ? '0 : head_ptr + LSQ_BITS'(w);
+            next_tail_ptr[w]    = (next_tail_ptr[w - 1] == LSQ_BITS'(LSQ_SIZE - 1'd1))
+                        ? '0 : tail_ptr + LSQ_BITS'(w);
+        end
+
+        unique case (head_ptr)
+            next_tail_ptr[1]:   lsq_space = full;
+            next_tail_ptr[2]:   lsq_space = one_left;
+            default:            lsq_space = two_or_more;
+        endcase
     end
 
     always_comb begin
@@ -100,7 +114,7 @@ import rv32im_types::*;
         //         "LSQ:      head_ptr=%h tail_ptr=%h create_lsq_entry=%b mem_lsq_edit=%b",
         //         head_ptr,
         //         tail_ptr,
-        //         create_lsq_entry,
+        //         {create_lsq_entry[0], create_lsq_entry[1]},
         //         mem_lsq_edit
         //     );
         // $display(
@@ -136,9 +150,12 @@ import rv32im_types::*;
             last_commit_idx <= '0;
         end else begin
             // create lsq entry
-            if (create_lsq_entry) begin
-                data[tail_ptr]  <= dp_lsq_entry;
-                tail_ptr        <= next_tail_ptr;
+            // hardcoded to 2 ways currently, unless next_tail_ptr expanded
+            for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+                if (create_lsq_entry[w]) begin
+                    data[lsq_idx[w]]  <= dp_lsq_entry[w];
+                    tail_ptr          <= lsq_idx[w] + 1'b1;
+                end
             end
 
             // commit lsq_commit instructions
@@ -155,7 +172,7 @@ import rv32im_types::*;
             end
 
             if (!lsq_empty && dcache_resp) begin
-                head_ptr            <= next_head_ptr;
+                head_ptr            <= next_head_ptr[1];
             end
 
             if (flush) begin

@@ -10,7 +10,7 @@ import rv32im_types::*;
     input   logic                               rst,
     input   logic                               flush,
 
-    output  logic   [(BROADCAST_WIDTH-1):0]     prf_wmask,
+    output  logic                               prf_wmask                   [BROADCAST_WIDTH],
     output  logic   [31:0]                      prf_rd_v                    [BROADCAST_WIDTH],
     output  logic   [(PRF_BITS-1):0]            prf_rd_s                    [BROADCAST_WIDTH],
     output  logic   [31:0]                      forwarding_broadcast_data   [BROADCAST_WIDTH],
