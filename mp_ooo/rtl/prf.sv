@@ -149,7 +149,7 @@ import rv32im_types::*;
         // count free spots to determine space
         if (&used_bitmap)
             prf_space   = full;
-        else if ($onehot(!used_bitmap))
+        else if ($countones(~used_bitmap) == 32'b1)
             prf_space   = one_left;
         else
             prf_space   = two_or_more;

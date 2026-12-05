@@ -12,11 +12,11 @@ import rv32im_types::*;
     output  logic   [3:0]           icache_rmask,
     input   logic   [(RSIZE-1):0]   icache_rdata,
     input   logic                   icache_resp,
+    input   logic                   icache_crosses_boundary,
 
     output  logic   [64:0]          ififo_data_i    [NUM_WAYS],
-    output  logic                   ififo_push,
-    input   logic                   ififo_full,
-    input   space_t                 ififo_space,
+    output  logic   [1:0]           ififo_push,
+    input   space_t                 ififo_full,
     input   logic                   br_fetch,
     input   logic                   br_prediction,
     input   logic   [31:0]          br_fetch_addr
@@ -31,17 +31,30 @@ import rv32im_types::*;
 
     logic           stale_fetch;
 
-    assign fetch        = (icache_resp) && !ififo_full && !stale_fetch;
-    assign ififo_push   = (!rst && icache_resp && !ififo_full && !flush && !stale_fetch);
-
     always_comb begin
-        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
-            ififo_data_i[w] = {
-                br_prediction,
-                icache_rdata[32*w +: 32],
-                (pc + 32'd4 * w)
-            };
+        fetch        = (icache_resp) && !(ififo_full == full) && !stale_fetch;
+        
+        if (rst || !icache_resp || (ififo_full == full) || flush || stale_fetch) begin
+            ififo_push = 2'd0; // don't push!
+        end else if (icache_crosses_boundary || (ififo_full == one_left)) begin
+            ififo_push = 2'd1; // push only one!
+        end else begin
+            ififo_push = 2'd2; // push both!
         end
+    end
+
+    // change me for N-WAY
+    always_comb begin
+        ififo_data_i[0] = {
+                br_prediction,
+                icache_rdata[31:0],
+                pc
+        };
+        ififo_data_i[1] = {
+                br_prediction,
+                icache_rdata[63:32],
+                (pc + 32'd4)
+        };
     end
 
     // static
@@ -49,8 +62,10 @@ import rv32im_types::*;
         pc_next     = pc;
         if (br_fetch)
             pc_next = br_fetch_addr;
-        else if (ififo_push)
-            pc_next = pc + (4 * NUM_WAYS);
+        else if (ififo_push == 2'd2)
+            pc_next = pc + 32'd8;
+        else if (ififo_push == 2'd1)
+            pc_next = pc + 32'd4;
     end
 
     // fetch instruction
@@ -60,7 +75,10 @@ import rv32im_types::*;
             icache_rmask    = 4'b0000;
         end else begin
             icache_rmask    = 4'b1111;
-            icache_addr     = (fetch || br_fetch) ? pc_next : pc;
+            if (fetch || br_fetch)
+                icache_addr = pc_next;
+            else
+                icache_addr = pc;
         end
     end
 
@@ -68,7 +86,7 @@ import rv32im_types::*;
     // iterate pc
     always_ff @(posedge clk) begin
         // $display(
-        //         "FETCH   : flush=%b fetch=%b br_fetch=%b addr=%h br_fetch_addr=%h icache_rdata=%h icache_addr=%h icache_resp=%b ififo_full=%b",
+        //         "FETCH   : flush=%b fetch=%b br_fetch=%b addr=%h br_fetch_addr=%h icache_rdata=%h icache_addr=%h icache_resp=%b ififo_full=%b boundary=%b",
         //         flush,
         //         fetch,
         //         br_fetch,
@@ -77,7 +95,8 @@ import rv32im_types::*;
         //         icache_rdata,
         //         icache_addr,
         //         icache_resp,
-        //         ififo_full
+        //         ififo_full,
+        //         icache_crosses_boundary
         //     );
         if (rst)
             pc      <= RESET_PC;
@@ -91,7 +110,7 @@ import rv32im_types::*;
         if (rst) begin
             stale_fetch <= '0;
         end else if (flush) begin
-            stale_fetch <= !icache_resp;
+            stale_fetch <= 1'b1;
         end else if (icache_resp) begin
             stale_fetch <= '0;
         end

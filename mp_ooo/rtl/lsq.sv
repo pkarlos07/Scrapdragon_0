@@ -114,7 +114,7 @@ import rv32im_types::*;
         //         "LSQ:      head_ptr=%h tail_ptr=%h create_lsq_entry=%b mem_lsq_edit=%b",
         //         head_ptr,
         //         tail_ptr,
-        //         create_lsq_entry,
+        //         {create_lsq_entry[0], create_lsq_entry[1]},
         //         mem_lsq_edit
         //     );
         // $display(

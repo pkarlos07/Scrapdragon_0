@@ -26,6 +26,7 @@ import rv32im_types::*;
     logic   [3:0]               icache_rmask;
     logic   [(NUM_WAYS*32-1):0] icache_rdata;
     logic                       icache_resp;
+    logic                       icache_crosses_boundary;
     logic   [31:0]              icache_dram_addr;
     logic                       icache_dram_read;
     logic   [255:0]             icache_dram_rdata;
@@ -50,10 +51,10 @@ import rv32im_types::*;
     // ififo ports
     logic   [64:0]              ififo_data_i            [NUM_WAYS];
     logic   [64:0]              ififo_data_o            [NUM_WAYS];
-    logic                       ififo_push;
+    logic   [NUM_WAYS-1:0]      ififo_push;
     logic   [NUM_WAYS-1:0]      ififo_pop_amount;
     space_t                     ififo_space;
-    logic                       ififo_full;
+    space_t                     ififo_full;
 
     // prf ports
     logic                       prf_wmask               [PRF_WPORTS];
@@ -154,6 +155,7 @@ import rv32im_types::*;
         .ufp_rmask(icache_rmask),
         .ufp_rdata(icache_rdata),
         .ufp_resp(icache_resp),
+        .ufp_crosses_boundary(icache_crosses_boundary),
 
         .dram_addr(icache_dram_addr),
         .dram_read(icache_dram_read),
@@ -211,8 +213,8 @@ import rv32im_types::*;
         .data_o(ififo_data_o),
         .push(ififo_push),
         .pop_amount(ififo_pop_amount),
-        .full(ififo_full),
-        .space(ififo_space)
+        .full_space(ififo_full),
+        .empty_space(ififo_space)
     );
 
     // physical register file

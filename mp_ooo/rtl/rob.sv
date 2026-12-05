@@ -75,13 +75,11 @@ import rv32im_types::*;
     // ff for editing rob table size 
     always_ff @(posedge clk) begin
         // $display(
-        //     "ROB:      tail-head=%d tail=%h head=%h data[7].done=%b .i_type=%b .lsq_idx=%d",
+        //     "ROB:      size=%d tail=%h head=%h head_type=%2b",
         //     tail_ptr-head_ptr,
         //     tail_ptr,
         //     head_ptr,
-        //     data[7].done,
-        //     data[7].i_type,
-        //     data[7].lsq_idx
+        //     data[head_ptr].i_type
         // );
 
         if (rst) begin

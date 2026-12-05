@@ -15,6 +15,7 @@ import rv32im_types::*;
     input   logic   [3:0]           ufp_rmask,
     output  logic   [(RSIZE-1):0]   ufp_rdata,
     output  logic                   ufp_resp,
+    output  logic                   ufp_crosses_boundary,
 
     // arbiter side signals, dfp -> downward facing port
     output  logic   [31:0]          dram_addr,
@@ -23,6 +24,7 @@ import rv32im_types::*;
     input   logic                   dram_rvalid,
     input   logic                   dram_ready
 );
+
     // input registers
     logic   [3:0]       rmask;
     logic   [31:0]      addr;
@@ -65,6 +67,9 @@ import rv32im_types::*;
 
     logic   [3:0]      set_reg;
     assign set_reg = (accept_request) ? ufp_addr[8:5] : set;
+
+    // used to determine if we are past the cacheline boundary
+    assign ufp_crosses_boundary = ({1'b0, addr[4:2]} + 4'(SUP_WAYS)) > 4'd8;
 
     // cache data
     // generate NUM_WAYS ways (each with length of num sets)
@@ -136,7 +141,9 @@ import rv32im_types::*;
                 // hit so combinationally assign output
                 ufp_resp        = '1;
                 update_plru     = '1;
-                ufp_rdata       = data_out[hit_way][addr[4:$clog2(SUP_WAYS*4)]*RSIZE +: RSIZE];
+                ufp_rdata       = (ufp_crosses_boundary) // if we cross the boundary, make sure the MSB is the addr that we actually request
+                                ? {32'd0, data_out[hit_way][addr[4:2]*32 +: 32]}
+                                : data_out[hit_way][addr[4:2]*32 +: RSIZE];
             end else begin // Stage 2: Receive data from dram, set into cache
                 // clean miss, send memory request
                 dram_addr       = {addr[31:5], 5'b0};
@@ -156,9 +163,11 @@ import rv32im_types::*;
             valid_web[victim_way_reg]   = '0;
 
             ufp_resp                    = '1;
-            ufp_rdata                   = data_din[addr[4:$clog2(SUP_WAYS*4)]*RSIZE +: RSIZE];
-
+            ufp_rdata                   = (ufp_crosses_boundary) // if we cross the boundary, make sure the MSB is the addr that we actually request
+                                        ? {32'd0, dram_rdata[addr[4:2]*32 +: 32]}
+                                        : dram_rdata[addr[4:2]*32 +: RSIZE];
             update_plru                 = '1;
+           
             plru_input_way              = victim_way_reg;
         end
     end

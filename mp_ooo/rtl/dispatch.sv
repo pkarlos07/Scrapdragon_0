@@ -6,7 +6,7 @@ import rv32im_types::*;
     parameter NUM_WAYS = 2
 )
 (
-    //input   logic                       clk,
+    // input   logic                       clk,
     input   logic                       rst,
     input   logic                       flush,
 
@@ -61,26 +61,43 @@ import rv32im_types::*;
     logic       dispatch_valid [NUM_WAYS];
     assign dispatch_valid[0] = !rst && !flush && id_dp_instr[0].valid && !(dispatch_stall == full);
     assign dispatch_valid[1] = dispatch_valid[0] && id_dp_instr[1].valid && (dispatch_stall == two_or_more);
+
+    // always_ff @(posedge clk) begin
+    //     $display(
+    //             "DISPATCH: dispatch_stall=%2b dispatch_valid=%2b i_type[0]=%2b i_type[1]=%2b prf_space=%2b rob_space=%2b lsq_space=%2b addr[0]=%h addr[1]=%h flush=%b",
+    //             dispatch_stall,
+    //             {dispatch_valid[0], dispatch_valid[1]},
+    //             i_type[0],
+    //             i_type[1],
+    //             prf_space,
+    //             rob_space,
+    //             lsq_space,
+    //             id_dp_instr[0].pc,
+    //             id_dp_instr[1].pc,
+    //             flush
+    //         );
+    // end
  
     always_comb begin
         for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
             needs_reg[w]    = id_dp_instr[w].regf_we && id_dp_instr[w].rd_addr != '0;
         end
-        if (rst) begin
-            dispatch_stall = two_or_more;
-        end else if ((prf_space == full)
-                    || (rob_space == full)
-                    || ((lsq_space == full) && (i_type[0] == MEM))
-                    || (is_dp_full[i_type[0]])
-                    && (id_dp_instr[0].valid)) begin // if way 0 is invalid, don't stall all
-            dispatch_stall = full;
-        end else if ((prf_space == one_left)   
-                    || (rob_space == one_left)
-                    || ((lsq_space == one_left) && (i_type[1] == MEM)) 
-                    || (is_dp_full[i_type[1]])
-                    || (i_type[0] == i_type[1]) // additionally, if both ways go to the same fu, then we can only send 1 per cycle
-                    && (id_dp_instr[1].valid)) begin // if way 1 is invalid, don't stall half
-            dispatch_stall = one_left;
+        dispatch_stall = two_or_more;
+        if (!rst) begin
+            if ((prf_space == full)
+                        || (rob_space == full)
+                        || ((lsq_space == full) && (i_type[0] == MEM))
+                        || (is_dp_full[i_type[0]])
+                        && (id_dp_instr[0].valid)) begin // if way 0 is invalid, don't stall all
+                dispatch_stall = full;
+            end else if ((prf_space == one_left)   
+                        || (rob_space == one_left)
+                        || ((lsq_space == full) && (i_type[1] == MEM)) 
+                        || (is_dp_full[i_type[1]])
+                        || (i_type[0] == i_type[1]) // additionally, if both ways go to the same fu, then we can only send 1 per cycle
+                        && (id_dp_instr[1].valid)) begin // if way 1 is invalid, don't stall half
+                dispatch_stall = one_left;
+            end
         end
     end
 
@@ -182,18 +199,4 @@ import rv32im_types::*;
             end 
         end
     end
-
-    // always_ff @(posedge clk) begin
-    //     $display(
-    //             "DISPATCH: dispatch_stall=%b rs_full=%b i_type=%1d prf_full=%b rob_full=%b lsq_space=%b addr=%h flush=%b",
-    //             dispatch_stall,
-    //             is_dp_full[i_type],
-    //             i_type,
-    //             prf_full,
-    //             rob_full,
-    //             lsq_space,
-    //             id_dp_instr.pc,
-    //             flush
-    //         );
-    // end
 endmodule : s_dispatch

@@ -30,9 +30,8 @@ import rv32im_types::*;
         end else if (id_dp_instr[1].valid && dispatch_stall == one_left) begin
             ififo_pop_amount = NUM_WAYS'(ififo_space != empty);
         end else begin
-            ififo_pop_amount = ififo_space == empty
-                            ? '0 : NUM_WAYS'(ififo_space);
-    end
+            ififo_pop_amount = (ififo_space == empty) ? '0 : NUM_WAYS'(ififo_space);
+        end
     end
 
     logic   [31:0]  i_imm   [NUM_WAYS];
