@@ -33,14 +33,24 @@ import rv32im_types::*;
 
     logic           stale_fetch;
 
-    assign  pc_cur = pc;
+    assign  pc_cur = icache_addr;
+
+    logic        way0_is_br;
+    logic        way0_take_br;
+    logic [31:0] way0_br_target;
+    logic [31:0] inst0;
+
+    assign inst0          = icache_rdata[31:0];
+    assign way0_is_br     = (inst0[6:0] == op_b_br);
+    assign way0_br_target = pc + {{20{inst0[31]}}, inst0[7], inst0[30:25], inst0[11:8], 1'b0};
+    assign way0_take_br   = fetch && !flush && way0_is_br && br_prediction;
 
     always_comb begin
         fetch        = (icache_resp) && !(ififo_full == full) && !stale_fetch;
         
         if (rst || !icache_resp || (ififo_full == full) || flush || stale_fetch) begin
             ififo_push = 2'd0; // don't push!
-        end else if (icache_crosses_boundary || (ififo_full == one_left)) begin
+        end else if (way0_take_br || icache_crosses_boundary || (ififo_full == one_left)) begin
             ififo_push = 2'd1; // push only one!
         end else begin
             ififo_push = 2'd2; // push both!
@@ -49,13 +59,13 @@ import rv32im_types::*;
 
     // change me for N-WAY
     always_comb begin
-        ififo_data_i[0].br_prediction   = br_prediction;
+        ififo_data_i[0].br_prediction   = (way0_is_br) ? br_prediction : 1'b0;;
         ififo_data_i[0].pht_old         = pred_pht;
         ififo_data_i[0].inst            = icache_rdata[31:0];
         ififo_data_i[0].pc              = pc;
 
-        ififo_data_i[1].br_prediction   = br_prediction;
-        ififo_data_i[1].pht_old         = pred_pht;
+        ififo_data_i[1].br_prediction   = 1'b0; // always predict not taken for way 1
+        ififo_data_i[1].pht_old         = 2'b01;
         ififo_data_i[1].inst            = icache_rdata[63:32];
         ififo_data_i[1].pc              = (pc + 32'd4);
     end
@@ -65,6 +75,8 @@ import rv32im_types::*;
         pc_next     = pc;
         if (br_fetch)
             pc_next = br_fetch_addr;
+        else if (way0_take_br)
+            pc_next = way0_br_target;
         else if (ififo_push == 2'd2)
             pc_next = pc + 32'd8;
         else if (ififo_push == 2'd1)
