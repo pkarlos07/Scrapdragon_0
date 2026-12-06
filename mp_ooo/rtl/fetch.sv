@@ -72,17 +72,14 @@ import rv32im_types::*;
         end
     end
 
-    // change me for N-WAY
+    // assign instruction packet information
     always_comb begin
-        ififo_data_i[0].br_prediction   = (way_is_br[0]) ? br_prediction[0] : 1'b0;
-        ififo_data_i[0].pht_old         = pred_pht[0];
-        ififo_data_i[0].inst            = inst[0];
-        ififo_data_i[0].pc              = pc;
-
-        ififo_data_i[1].br_prediction   = (way_is_br[1]) ? br_prediction[1] : 1'b0;
-        ififo_data_i[1].pht_old         = pred_pht[1];
-        ififo_data_i[1].inst            = inst[1];
-        ififo_data_i[1].pc              = (pc + 32'd4);
+        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+            ififo_data_i[w].br_prediction   = (way_is_br[w]) ? br_prediction[0] : 1'b0;
+            ififo_data_i[w].pht_old         = pred_pht[w];
+            ififo_data_i[w].inst            = inst[w];
+            ififo_data_i[w].pc              = pc + (w * 32'd4);
+        end
     end
 
     // static
