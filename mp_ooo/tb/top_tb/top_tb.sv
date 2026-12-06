@@ -57,34 +57,34 @@
 
 
     // branch predictor statistics
-    int unsigned br_total;
-    int unsigned br_mispred;
-    int unsigned br_correct;
+    // int unsigned br_total;
+    // int unsigned br_mispred;
+    // int unsigned br_correct;
 
-    always_ff @(posedge clk) begin
-        if (rst) begin
-            br_total   <= 0;
-            br_mispred <= 0;
-            br_correct <= 0;
-        end else if (dut.br_valid) begin
-            br_total <= br_total + 1;
-            if (dut.flush) begin
-                br_mispred <= br_mispred + 1;
-            end else begin
-                br_correct <= br_correct + 1;
-            end
-        end
-    end
+    // always_ff @(posedge clk) begin
+    //     if (rst) begin
+    //         br_total   <= 0;
+    //         br_mispred <= 0;
+    //         br_correct <= 0;
+    //     end else if (dut.br_valid) begin
+    //         br_total <= br_total + 1;
+    //         if (dut.flush) begin
+    //             br_mispred <= br_mispred + 1;
+    //         end else begin
+    //             br_correct <= br_correct + 1;
+    //         end
+    //     end
+    // end
 
-    final begin
-        $display("======== Branch Predictor Stats ========");
-        $display("Total Branches : %0d", br_total);
-        $display("Correct        : %0d", br_correct);
-        $display("Mispredicted   : %0d", br_mispred);
-        if (br_total > 0) begin
-            $display("Accuracy       : %0.2f%%", (100.0 * real'(br_correct)) / real'(br_total));
-        end else begin
-            $display("Accuracy       : N/A");
-        end
-        $display("========================================");
-    end
+    // final begin
+    //     $display("======== Branch Predictor Stats ========");
+    //     $display("Total Branches : %0d", br_total);
+    //     $display("Correct        : %0d", br_correct);
+    //     $display("Mispredicted   : %0d", br_mispred);
+    //     if (br_total > 0) begin
+    //         $display("Accuracy       : %0.2f%%", (100.0 * real'(br_correct)) / real'(br_total));
+    //     end else begin
+    //         $display("Accuracy       : N/A");
+    //     end
+    //     $display("========================================");
+    // end

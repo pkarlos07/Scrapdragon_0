@@ -7,7 +7,7 @@ import rv32im_types::*;
     output  logic                       flush, br_valid,
     output  logic   [31:0]              cm_br_target,
     output  logic                       cm_br_taken,
-    output  logic   [31:0]              br_pc,
+    // output  logic   [31:0]              br_pc, // not currently used for gshare
     output  pht_entry_t                 cm_pht_old,
 
     output  logic   [COMMIT_BITS:0]     rob_commit,
@@ -45,7 +45,7 @@ always_comb begin
     cm_br_target        = '0;
     cm_br_taken         = '0;
     br_valid            = '0;
-    br_pc               = '0;
+    // br_pc               = '0;
     cm_pht_old          = '0;
     lsq_commit          = '0;
     lsq_flush_tail      = '0;
@@ -63,7 +63,7 @@ always_comb begin
             if (cm_rob_entry[i].is_cond_branch) begin
                 // is a conditional branch
                 br_valid        = 1'b1;
-                br_pc           = cm_rob_entry[i].pc;
+                // br_pc           = cm_rob_entry[i].pc;
                 cm_br_taken     = cm_rob_entry[i].br_taken;
                 cm_pht_old      = cm_rob_entry[i].pht_old;
             end

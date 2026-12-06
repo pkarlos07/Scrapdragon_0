@@ -35,21 +35,26 @@ import rv32im_types::*;
     logic           way_is_br       [NUM_WAYS];
     logic           way_take_br     [NUM_WAYS];
     logic   [31:0]  way_br_target   [NUM_WAYS];
-    logic   [31:0]  inst            [NUM_WAYS];
+    instr_t         inst            [NUM_WAYS];
 
     // assignment logic for multi-way branch prediction
+    // also determines target branch
     always_comb begin
-        pc_cur[0]   = icache_addr;
-        pc_cur[1]   = icache_addr + 32'd4;
-
         inst[0]     = icache_rdata[31:0];
         inst[1]     = icache_rdata[63:32];
 
-        way_is_br[0]        = (inst[0][6:0] == op_b_br);
-        way_is_br[1]        = (inst[1][6:0] == op_b_br);
+        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+            pc_cur[w]           = icache_addr + (w * 32'd4);
+            way_is_br[w]        = (inst[w].b_type.opcode == op_b_br);
 
-        way_br_target[0]    = pc + {{20{inst[0][31]}}, inst[0][7], inst[0][30:25], inst[0][11:8], 1'b0};
-        way_br_target[1]    = (pc + 32'd4) + {{20{inst[1][31]}}, inst[1][7], inst[1][30:25], inst[1][11:8], 1'b0};
+            way_br_target[w]    = (pc + w * 32'd4) + {
+                {20{inst[w].b_type.imm_b_top[31]}},
+                inst[w].b_type.imm_b_bot[7],
+                inst[w].b_type.imm_b_top[30:25],
+                inst[w].b_type.imm_b_bot[11:8],
+                1'b0
+            };
+        end
 
         way_take_br[0]      = fetch && !flush && way_is_br[0] && br_prediction[0];
         way_take_br[1]      = (ififo_push == 2'd2) && way_is_br[1] && br_prediction[1];

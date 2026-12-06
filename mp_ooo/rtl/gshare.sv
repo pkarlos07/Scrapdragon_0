@@ -2,7 +2,7 @@ module gshare
 import rv32im_types::*;
 #(
     parameter   NUM_WAYS = 2,
-    parameter   PHT_SIZE = 512,                         // set as double SRAM model array (due to striping)
+    parameter   PHT_SIZE = 512,                         // set as double SRAM model array size (due to striping)
     parameter   PHT_BITS = $clog2(PHT_SIZE),
     parameter   GHR_SIZE = PHT_BITS                     // needed to index into pht
 )
@@ -10,35 +10,38 @@ import rv32im_types::*;
     input   logic                       clk,
     input   logic                       rst,
     input   logic                       flush,
-    input   logic                       br_valid,       // was there a valid branch this commit cycle?
-    input   logic                       cm_br_taken,
-    input   pht_entry_t                 cm_pht_old,
-    input   logic       [31:0]          cm_br_target,   // branch target address
-    input   logic       [31:0]          br_pc,          // branch pc
+    input   logic                       br_valid,                   // was there a valid branch this commit cycle?
+    input   logic                       cm_br_taken,                // taken/not taken
+    input   logic       [31:0]          cm_br_target,               // branch target address
+    input   pht_entry_t                 cm_pht_old,                 // old pht idx and value to update
+    // input   logic       [31:0]          br_pc,                   // branch pc, not used since pht idx is passed
+    // pht_idx passed due to ghr changing by commit/update time
 
-    input   logic       [31:0]          pc_cur          [NUM_WAYS],
+    input   logic       [31:0]          pc_cur          [NUM_WAYS], // current pc for prediction
     
-    output  logic                       br_fetch,       // send to fetch, assert if we miss or want to change pc_next
-    output  logic       [31:0]          br_fetch_addr,  // address to jump to
-    output  logic                       br_prediction   [NUM_WAYS],  // taken/not taken, is added to instr packet
-    output  pht_entry_t                 pred_pht        [NUM_WAYS]
+    output  logic                       br_fetch,                   // send to fetch, assert if we miss or want to change pc_next
+    output  logic       [31:0]          br_fetch_addr,              // address to jump to
+    output  logic                       br_prediction   [NUM_WAYS], // taken/not taken
+    output  pht_entry_t                 pred_pht        [NUM_WAYS]  // pht idx of predicted branch
 );
 
-    logic   [(GHR_SIZE-1):0]    global_hist_reg;        // rolling record of recent branch outcomes
+    logic   [(GHR_SIZE-1):0]    global_hist_reg;                    // rolling record of recent branch outcomes
 
-    logic   [(PHT_BITS-1):0]    cm_pht_idx;             // index into pattern history table for training
+    logic   [(PHT_BITS-1):0]    cm_pht_idx;                         // index into pattern history table for training
     logic   [(PHT_BITS-1):0]    pred_pht_idx            [NUM_WAYS]; // index into pattern history table for prediction
+    
+    logic   [1:0]               cm_pht_din;                         // value to be stored in pht
+    logic                       pht_csb                 [NUM_WAYS];
+
+    logic   [(PHT_SIZE-1):0]    pht_valid;                          // asserts whether a given pht index is valid
+    logic                       valid                   [NUM_WAYS];
+    logic   [1:0]               pred_pht_dout           [NUM_WAYS];
+
+    // intermediary values/registers used in striping algorithm
     logic   [(PHT_BITS-1):0]    raw_idx                 [NUM_WAYS];
     logic   [(PHT_BITS-1):0]    lookup_idx_q            [NUM_WAYS];
     logic                       swap_q;
     logic   [1:0]               way_dout                [NUM_WAYS];
-    
-    logic   [1:0]               cm_pht_din;
-    logic                       pht_csb                 [NUM_WAYS];
-
-    logic   [(PHT_SIZE-1):0]    pht_valid;
-    logic                       valid                   [NUM_WAYS];
-    logic   [1:0]               pred_pht_dout           [NUM_WAYS];
 
     assign cm_pht_idx = cm_pht_old.idx;
     
@@ -70,7 +73,7 @@ import rv32im_types::*;
         .dout1      (pred_pht_dout[1])
     );
 
-    // sram signals
+    // sram striping signals
     always_comb begin
         pht_csb[0]  = !(br_valid && !cm_pht_idx[0]);
         pht_csb[1]  = !(br_valid && cm_pht_idx[0]);
@@ -88,7 +91,7 @@ import rv32im_types::*;
         end
     end
 
-    // determine if valid read
+    // determine if valid read and save idx
     always_ff @(posedge clk) begin
         if (rst) begin
             valid[0]   <= '0;
@@ -108,7 +111,6 @@ import rv32im_types::*;
 
     // output prediction 
     always_comb begin
-        
         way_dout[0] = swap_q ? pred_pht_dout[1] : pred_pht_dout[0];
         way_dout[1] = swap_q ? pred_pht_dout[0] : pred_pht_dout[1];
         for (integer unsigned w = 0; w < NUM_WAYS; w++) begin

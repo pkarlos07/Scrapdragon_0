@@ -142,7 +142,8 @@ import rv32im_types::*;
     logic               br_prediction   [NUM_WAYS];
     logic   [31:0]      pc_cur          [NUM_WAYS];
     pht_entry_t         pred_pht        [NUM_WAYS];
-    logic   [31:0]      br_fetch_addr, cm_br_target, br_pc;
+    logic   [31:0]      br_fetch_addr, cm_br_target;
+    // logic   [31:0]      br_pc; // not currently used for gshare
     pht_entry_t         cm_pht_old;
 
     // --- CPU Modules ---
