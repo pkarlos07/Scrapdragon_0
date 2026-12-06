@@ -138,9 +138,12 @@ import rv32im_types::*;
     rvfi_t                      wb_rvfi                 [ROB_WPORTS];
 
     // branch signals
-    logic   flush, br_fetch, br_valid, br_prediction, cm_br_taken;
-    logic   [31:0]      br_fetch_addr, cm_br_target, br_pc, pc_cur;
-    logic   [1:0]       cm_pht_old, pred_pht;
+    logic   flush, br_fetch, br_valid, cm_br_taken;
+    logic               br_prediction   [NUM_WAYS];
+    logic   [31:0]      pc_cur          [NUM_WAYS];
+    logic   [1:0]       pred_pht        [NUM_WAYS];
+    logic   [31:0]      br_fetch_addr, cm_br_target, br_pc;
+    logic   [1:0]       cm_pht_old;
 
     // --- CPU Modules ---
 

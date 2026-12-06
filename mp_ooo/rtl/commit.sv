@@ -61,7 +61,9 @@ always_comb begin
             if (cm_rob_entry[i].is_branch && (cm_rob_entry[i].br_prediction != cm_rob_entry[i].br_taken)) begin
                 // if we miss a branch
                 flush           = '1;
-                cm_br_target    = cm_rob_entry[i].br_target;
+                cm_br_target    = cm_rob_entry[i].br_taken
+                                ? cm_rob_entry[i].br_target
+                                : cm_rob_entry[i].pc + 32'd4;
                 cm_br_taken     = cm_rob_entry[i].br_taken;
                 br_pc           = cm_rob_entry[i].pc;
                 cm_pht_old      = cm_rob_entry[i].pht_old;

@@ -1,7 +1,8 @@
 module gshare
 import rv32im_types::*;
 #(
-    parameter   PHT_SIZE = 256,                        // set in SRAM model, must change there too
+    parameter   NUM_WAYS = 2,
+    parameter   PHT_SIZE = 512,                         // set as double SRAM model array (due to striping)
     parameter   PHT_BITS = $clog2(PHT_SIZE),
     parameter   GHR_SIZE = PHT_BITS                     // needed to index into pht
 )
@@ -15,57 +16,105 @@ import rv32im_types::*;
     input   logic       [31:0]          cm_br_target,   // branch target address
     input   logic       [31:0]          br_pc,          // branch pc
 
-    input   logic       [31:0]          pc_cur,         // current pc to determine prediction
+    input   logic       [31:0]          pc_cur          [NUM_WAYS],
     
     output  logic                       br_fetch,       // send to fetch, assert if we miss or want to change pc_next
-    output  logic                       br_prediction,  // taken/not taken, is added to instr packet
     output  logic       [31:0]          br_fetch_addr,  // address to jump to
-    output  logic       [1:0]           pred_pht
+    output  logic                       br_prediction   [NUM_WAYS],  // taken/not taken, is added to instr packet
+    output  logic       [1:0]           pred_pht        [NUM_WAYS]
 );
 
     logic   [(GHR_SIZE-1):0]    global_hist_reg;        // rolling record of recent branch outcomes
 
     logic   [(PHT_BITS-1):0]    cm_pht_idx;             // index into pattern history table for training
-    logic   [(PHT_BITS-1):0]    pred_pht_idx;           // index into pattern history table for prediction
+    logic   [(PHT_BITS-1):0]    pred_pht_idx            [NUM_WAYS]; // index into pattern history table for prediction
+    logic   [(PHT_BITS-1):0]    raw_idx                 [NUM_WAYS];
+    logic                       swap_q;
+    logic   [1:0]               way_dout                [NUM_WAYS];
     
     logic   [1:0]               cm_pht_din;
+    logic                       pht_csb                 [NUM_WAYS];
 
     logic   [(PHT_SIZE-1):0]    pht_valid;
-    logic                       valid;
-    logic   [1:0]               pred_pht_dout;
+    logic                       valid                   [NUM_WAYS];
+    logic   [1:0]               pred_pht_dout           [NUM_WAYS];
     
     // not including pc[1:0] (always 0)
-    assign pred_pht_idx = global_hist_reg ^ pc_cur[PHT_BITS+1 : 2];
     assign cm_pht_idx   = global_hist_reg ^ br_pc[PHT_BITS+1 : 2];
 
-    gshare_pht_data_array pattern_hist_table (
+
+    // sram can have a max of two ports, but need two ports to read ways and a write port which is 3 total ports
+    // instead, use two sram arrays and stripe by pc[2] (since second way is always pc + 4)
+    // pc[2] is LSB of idx, so we index into sram by idx[PHT_BITS-1:1]
+    gshare_pht_data_array pattern_hist_table_0 (
         // port 0 = w (for training)
         .clk0       (clk),
-        .csb0       (!br_valid),
-        .addr0      (cm_pht_idx),
+        .csb0       (pht_csb[0]),
+        .addr0      (cm_pht_idx[PHT_BITS-1:1]),
         .din0       (cm_pht_din),
         // port 1 = r (for prediction)
         .clk1       (clk),
         .csb1       ('0),
-        .addr1      (pred_pht_idx),
-        .dout1      (pred_pht_dout)
+        .addr1      (pred_pht_idx[0][PHT_BITS-1:1]),
+        .dout1      (pred_pht_dout[0])
+    );
+    gshare_pht_data_array pattern_hist_table_1 (
+        // port 0 = w (for training)
+        .clk0       (clk),
+        .csb0       (pht_csb[1]),
+        .addr0      (cm_pht_idx[PHT_BITS-1:1]),
+        .din0       (cm_pht_din),
+        // port 1 = r (for prediction)
+        .clk1       (clk),
+        .csb1       ('0),
+        .addr1      (pred_pht_idx[1][PHT_BITS-1:1]),
+        .dout1      (pred_pht_dout[1])
     );
 
+    // sram signals
+    always_comb begin
+        pht_csb[0]  = !(br_valid && !cm_pht_idx[0]);
+        pht_csb[1]  = !(br_valid && cm_pht_idx[0]);
+
+        raw_idx[0]  = global_hist_reg ^ pc_cur[0][PHT_BITS+1 : 2];
+        raw_idx[1]  = global_hist_reg ^ pc_cur[1][PHT_BITS+1 : 2];
+
+        // ensure first way is always pc[2]==1'b0
+        if (!raw_idx[0][0]) begin
+            pred_pht_idx[0] = raw_idx[0];
+            pred_pht_idx[1] = raw_idx[1];
+        end else begin
+            pred_pht_idx[0] = raw_idx[1];
+            pred_pht_idx[1] = raw_idx[0];
+        end
+    end
+
+    // determine if valid read
     always_ff @(posedge clk) begin
-        if (rst)
-            valid   <= '0;
-        else
-            valid   <= pht_valid[pred_pht_idx];
+        if (rst) begin
+            valid[0]   <= '0;
+            valid[1]   <= '0;
+            swap_q     <= '0;
+        end else begin
+            valid[0]   <= pht_valid[raw_idx[0]];
+            valid[1]   <= pht_valid[raw_idx[1]];
+            swap_q     <= raw_idx[0][0];
+        end
     end
 
     // output prediction 
     always_comb begin
-        br_prediction   = (valid) // valid?
-                        ? pred_pht_dout[1]          // weakly taken or greater (pred >= 2'b10)
-                        : 1'b0;                     // not taken by default
-        pred_pht        = (valid) // valid?
-                        ? pred_pht_dout
-                        : 2'b01;                    // init to weakly not taken
+        
+        way_dout[0] = swap_q ? pred_pht_dout[1] : pred_pht_dout[0];
+        way_dout[1] = swap_q ? pred_pht_dout[0] : pred_pht_dout[1];
+        for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
+            br_prediction[w]    = (valid[w])
+                                ? way_dout[w][1]            // weakly taken or greater (pred >= 2'b10)
+                                : 1'b0;                     // not taken by default
+            pred_pht[w]         = (valid[w])
+                                ? way_dout[w]
+                                : 2'b01;                    // init to weakly not taken
+        end
 
         br_fetch            = '0;
         br_fetch_addr       = '0;
