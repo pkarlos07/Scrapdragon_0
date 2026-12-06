@@ -211,12 +211,14 @@ package rv32im_types;
         logic                       is_branch;
         logic                       br_prediction; // 1 for taken, 0 for not taken
         logic   [31:0]              br_target; // jump (pc) addr
+        logic   [31:0]              pc;
+        logic   [1:0]               pht_old; // old pattern history table value (for branch prediction)
         logic                       br_taken; // 1 for taken, 0 for not taken
-        logic   [(LSQ_BITS-1):0]    lsq_idx;
+        logic   [(LSQ_BITS-1):0]    lsq_idx;    
         logic                       is_store; // commit stores but not loads
         rvfi_t                      rvfi_data;
     } rob_entry;
-    
+   
     typedef struct packed {
         logic   [31:0]              addr;
         logic   [31:0]              rdata;
@@ -232,6 +234,13 @@ package rv32im_types;
         logic   [(ROB_BITS-1):0]    rob_addr;
         rvfi_t                      rvfi_data;
     } lsq_entry;
+
+    typedef struct packed {
+        logic               br_prediction;
+        logic   [1:0]       pht_old;
+        logic   [31:0]      inst;
+        logic   [31:0]      pc;
+    } ififo_packet_t;
 
     typedef struct packed {
         // From CPU
@@ -268,6 +277,7 @@ package rv32im_types;
         logic   [31:0]      rd_v;
         logic   [31:0]      br_target; // jump (pc) addr
         logic               br_taken; // 1 for taken, 0 for not taken
+        logic   [1:0]       pht_old;   // record of branch prediction history for current pc
 
         // From Mem
         logic   [31:0]      mem_addr;

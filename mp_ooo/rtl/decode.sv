@@ -7,7 +7,7 @@ import rv32im_types::*;
     input   logic               clk,
     input   logic               rst, flush,
 
-    input   logic   [64:0]      ififo_data_o        [NUM_WAYS], 
+    input   ififo_packet_t      ififo_data_o        [NUM_WAYS], 
     output  logic   [NUM_WAYS-1:0]  ififo_pop_amount,           
     input   space_t             ififo_space,                    
 
@@ -18,10 +18,10 @@ import rv32im_types::*;
 
     logic   [31:0]      inst    [NUM_WAYS];
     logic   [31:0]      pc      [NUM_WAYS];
-    assign inst[0]         = ififo_data_o[0][63:32];
-    assign pc[0]           = ififo_data_o[0][31:0];
-    assign inst[1]         = ififo_data_o[1][63:32];
-    assign pc[1]           = ififo_data_o[1][31:0];
+    assign inst[0]         = ififo_data_o[0].inst;
+    assign pc[0]           = ififo_data_o[0].pc;
+    assign inst[1]         = ififo_data_o[1].inst;
+    assign pc[1]           = ififo_data_o[1].pc;
 
     always_comb begin
         if (rst || flush ||
@@ -222,7 +222,8 @@ import rv32im_types::*;
             id_dp_instr_next[w].i_type      = m_inst_type[w];
             id_dp_instr_next[w].is_jump     = is_jump[w];
             id_dp_instr_next[w].is_branch   = is_branch[w];
-            id_dp_instr_next[w].br_prediction = ififo_data_o[w][64];
+            id_dp_instr_next[w].br_prediction = ififo_data_o[w].br_prediction;
+            id_dp_instr_next[w].pht_old     = ififo_data_o[w].pht_old;
         end
     end
     always_ff @(posedge clk) begin

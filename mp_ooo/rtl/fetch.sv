@@ -14,22 +14,26 @@ import rv32im_types::*;
     input   logic                   icache_resp,
     input   logic                   icache_crosses_boundary,
 
-    output  logic   [64:0]          ififo_data_i    [NUM_WAYS],
+    output  ififo_packet_t          ififo_data_i    [NUM_WAYS],
     output  logic   [1:0]           ififo_push,
     input   space_t                 ififo_full,
     input   logic                   br_fetch,
     input   logic                   br_prediction,
-    input   logic   [31:0]          br_fetch_addr
+    input   logic   [31:0]          br_fetch_addr,
+    output  logic   [31:0]          pc_cur,
+    input   logic   [1:0]           pred_pht
 ); 
 
     localparam logic [31:0] RESET_PC    = 32'haaaaa000;
-
+    
     logic   [31:0]  pc;
     logic   [31:0]  pc_next;
 
     logic           fetch;
 
     logic           stale_fetch;
+
+    assign  pc_cur = pc;
 
     always_comb begin
         fetch        = (icache_resp) && !(ififo_full == full) && !stale_fetch;
@@ -45,16 +49,15 @@ import rv32im_types::*;
 
     // change me for N-WAY
     always_comb begin
-        ififo_data_i[0] = {
-                br_prediction,
-                icache_rdata[31:0],
-                pc
-        };
-        ififo_data_i[1] = {
-                br_prediction,
-                icache_rdata[63:32],
-                (pc + 32'd4)
-        };
+        ififo_data_i[0].br_prediction   = br_prediction;
+        ififo_data_i[0].pht_old         = pred_pht;
+        ififo_data_i[0].inst            = icache_rdata[31:0];
+        ififo_data_i[0].pc              = pc;
+
+        ififo_data_i[1].br_prediction   = br_prediction;
+        ififo_data_i[1].pht_old         = pred_pht;
+        ififo_data_i[1].inst            = icache_rdata[63:32];
+        ififo_data_i[1].pc              = (pc + 32'd4);
     end
 
     // static
