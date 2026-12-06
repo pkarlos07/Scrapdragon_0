@@ -6,6 +6,9 @@ import rv32im_types::*;
     
     output  logic                       flush, br_valid,
     output  logic   [31:0]              cm_br_target,
+    output  logic                       cm_br_taken,
+    output  logic   [31:0]              br_pc,
+    output  logic   [1:0]               cm_pht_old,
 
     output  logic   [COMMIT_BITS:0]     rob_commit,
     input   rob_entry                   cm_rob_entry            [COMMIT_WIDTH],
@@ -26,7 +29,7 @@ import rv32im_types::*;
     output  logic   [(LSQ_BITS-1):0]    lsq_flush_tail
 );
 
-assign prf_old_paddr = raaft_old_paddr;
+assign prf_old_paddr    = raaft_old_paddr;
 
 always_comb begin
     for (integer i=0; i<COMMIT_WIDTH; i++) begin
@@ -40,29 +43,38 @@ always_comb begin
     rob_commit          = '0;
     flush               = '0;
     cm_br_target        = '0;
+    cm_br_taken         = '0;
     br_valid            = '0;
     lsq_commit          = '0;
     lsq_flush_tail      = '0;
     for (integer i=0; i<COMMIT_WIDTH; i++) begin // commit until we find a waiting instruction
         if (cm_rob_entry[i].done && cm_rob_entry[i].valid) begin
+            if (br_valid && cm_rob_entry[i].is_branch) begin
+                break;
+            end
             rob_commit = rob_commit + 1'd1;
-            raaft_cm_rd_addr[i] = cm_rob_entry[i].rd_aaddr;
-            raaft_new_aaddr[i] = cm_rob_entry[i].rd_paddr;
-            raaft_cm_we[i] = cm_rob_entry[i].rd_aaddr != 5'd0;
-            prf_aaddr_validate[i] = cm_rob_entry[i].rd_paddr;
-            prf_dealloc[i] = raaft_cm_we[i];
+            raaft_cm_rd_addr[i]     = cm_rob_entry[i].rd_aaddr;
+            raaft_new_aaddr[i]      = cm_rob_entry[i].rd_paddr;
+            raaft_cm_we[i]          = cm_rob_entry[i].rd_aaddr != 5'd0;
+            prf_aaddr_validate[i]   = cm_rob_entry[i].rd_paddr;
+            prf_dealloc[i]          = raaft_cm_we[i];
             if (cm_rob_entry[i].is_branch && (cm_rob_entry[i].br_prediction != cm_rob_entry[i].br_taken)) begin
                 // if we miss a branch
-                flush        = '1;
-                cm_br_target = cm_rob_entry[i].br_target;
-                br_valid     = '1;
-                lsq_flush_tail = cm_rob_entry[i].lsq_idx;
+                flush           = '1;
+                cm_br_target    = cm_rob_entry[i].br_taken
+                                ? cm_rob_entry[i].br_target
+                                : cm_rob_entry[i].pc + 32'd4;
+                cm_br_taken     = cm_rob_entry[i].br_taken;
+                br_pc           = cm_rob_entry[i].pc;
+                cm_pht_old      = cm_rob_entry[i].pht_old;
+                br_valid        = '1;
+                lsq_flush_tail  = cm_rob_entry[i].lsq_idx;
                 break;
             end
             if (cm_rob_entry[i].is_store) begin
                 // commit store instructions in lsq
-                lsq_commit_idx[lsq_commit] = cm_rob_entry[i].lsq_idx;
-                lsq_commit  += (COMMIT_BITS + 1)'(1);
+                lsq_commit_idx[lsq_commit]  = cm_rob_entry[i].lsq_idx;
+                lsq_commit                  += (COMMIT_BITS + 1)'(1);
             end
         end else begin
             break;

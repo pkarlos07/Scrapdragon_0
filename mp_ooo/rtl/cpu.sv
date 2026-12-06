@@ -49,8 +49,8 @@ import rv32im_types::*;
     logic                       dcache_dram_ready;
 
     // ififo ports
-    logic   [64:0]              ififo_data_i            [NUM_WAYS];
-    logic   [64:0]              ififo_data_o            [NUM_WAYS];
+    ififo_packet_t              ififo_data_i            [NUM_WAYS];
+    ififo_packet_t              ififo_data_o            [NUM_WAYS];
     logic   [NUM_WAYS-1:0]      ififo_push;
     logic   [NUM_WAYS-1:0]      ififo_pop_amount;
     space_t                     ififo_space;
@@ -137,9 +137,13 @@ import rv32im_types::*;
     // writeback ports
     rvfi_t                      wb_rvfi                 [ROB_WPORTS];
 
-    // hazard signals
-    logic   flush, br_fetch, br_valid, br_prediction;
-    logic   [31:0]      br_fetch_addr, cm_br_target;
+    // branch signals
+    logic   flush, br_fetch, br_valid, cm_br_taken;
+    logic               br_prediction   [NUM_WAYS];
+    logic   [31:0]      pc_cur          [NUM_WAYS];
+    logic   [1:0]       pred_pht        [NUM_WAYS];
+    logic   [31:0]      br_fetch_addr, cm_br_target, br_pc;
+    logic   [1:0]       cm_pht_old;
 
     // --- CPU Modules ---
 
@@ -203,7 +207,7 @@ import rv32im_types::*;
 
     // instruction queue
     fifo #(
-        .WIDTH(65),
+        .WIDTH($bits(ififo_packet_t)),
         .DEPTH(8),
         .NUM_WAYS(NUM_WAYS)
     ) ififo (
@@ -266,7 +270,7 @@ import rv32im_types::*;
         .*
     );
         
-    s_branch s_branch_predictor (
+    gshare branch_predictor (
         .*
     );
 

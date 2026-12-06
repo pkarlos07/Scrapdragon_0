@@ -137,6 +137,8 @@ import rv32im_types::*;
                 dp_rob_entry[i].rd_aaddr   = id_dp_instr[i].regf_we ? id_dp_instr[i].rd_addr : 5'd0; 
                 dp_rob_entry[i].rd_paddr   = (id_dp_instr[i].regf_we && id_dp_instr[i].rd_addr != 5'd0) ? prf_new_paddr[i] : '0;
                 dp_rob_entry[i].br_prediction  = id_dp_instr[i].br_prediction;
+                dp_rob_entry[i].pht_old    = id_dp_instr[i].pht_old;
+                dp_rob_entry[i].pc         = id_dp_instr[i].pc;
                 dp_rob_entry[i].is_branch  = id_dp_instr[i].is_jump || id_dp_instr[i].is_branch;
                 dp_rob_entry[i].lsq_idx    = lsq_idx[i];
                 dp_rob_entry[i].is_store   = (id_dp_instr[i].opcode == op_b_store);
