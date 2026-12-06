@@ -75,7 +75,7 @@ import rv32im_types::*;
     // assign instruction packet information
     always_comb begin
         for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
-            ififo_data_i[w].br_prediction   = (way_is_br[w]) ? br_prediction[0] : 1'b0;
+            ififo_data_i[w].br_prediction   = (way_is_br[w]) ? br_prediction[w] : 1'b0;
             ififo_data_i[w].pht_old         = pred_pht[w];
             ififo_data_i[w].inst            = inst[w];
             ififo_data_i[w].pc              = pc + (w * 32'd4);
