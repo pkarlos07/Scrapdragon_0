@@ -69,7 +69,7 @@ import rv32im_types::*;
     always_comb begin
         new_paddr[0]    = '0;
         new_paddr[1]    = '0;
-        for (integer i = 1; i < SIZE; i++) begin
+        for (integer unsigned i = 1; i < SIZE; i++) begin
             if (!used_bitmap[i])
                 new_paddr[0] = BITS'(i);
             if (!used_bitmap[SIZE-i])
@@ -149,7 +149,7 @@ import rv32im_types::*;
         // count free spots to determine space
         if (&used_bitmap)
             prf_space   = full;
-        else if ($countones(~used_bitmap) == 32'b1)
+        else if ($countones(~used_bitmap) == 32'd1)
             prf_space   = one_left;
         else
             prf_space   = two_or_more;

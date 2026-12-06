@@ -349,10 +349,10 @@ import rv32im_types::*;
 
 
     // rvfi order/valid signals
-    rvfi_t          rvfi        [COMMIT_WIDTH];
-    logic           rvfi_valid  [COMMIT_WIDTH];
+    rvfi_t          rvfi        [4];
+    logic           rvfi_valid  [4];
     logic   [63:0]  order_base;
-    logic   [63:0]  order       [COMMIT_WIDTH];
+    logic   [63:0]  order       [4];
 
     logic   [31:0] stallcount;
 
@@ -361,6 +361,11 @@ import rv32im_types::*;
             rvfi_valid[i]       = !rst && !rob_empty && (i < 32'(rob_commit));
             rvfi[i]             = cm_rob_entry[i].rvfi_data;
             order[i]            = order_base + 64'(i);
+        end
+        for (integer unsigned i = COMMIT_WIDTH; i < 4; i++) begin
+            rvfi_valid[i]       = '0;
+            rvfi[i]             = 'x;
+            order[i]            = 'x;
         end
     end
     // shaman...

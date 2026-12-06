@@ -38,7 +38,7 @@ top_tb:
   sim: 
     <<: *common_simulation
     tb_name: top_tb
-    clock_period: 5000
+    clock_period: 2000
     builder: cpu
     commit_log_frequency: 200
     rvfi_enabled: true
@@ -46,7 +46,7 @@ top_tb:
     binary_compilation_enabled: true
     sram_compilation_enabled: true
 
-    dw_ips: [DW_mult_pipe, DW_div_pipe, DW02_mult, DW_div]
+    dw_ips: [DW_mult_pipe, DW_div_seq, DW_mult_seq, DW_div_pipe, DW02_mult, DW_div]
   syn:
     <<: *common_synthesis
     design_top: cpu
