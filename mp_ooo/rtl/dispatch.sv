@@ -140,6 +140,7 @@ import rv32im_types::*;
                 dp_rob_entry[i].pht_old    = id_dp_instr[i].pht_old;
                 dp_rob_entry[i].pc         = id_dp_instr[i].pc;
                 dp_rob_entry[i].is_branch  = id_dp_instr[i].is_jump || id_dp_instr[i].is_branch;
+                dp_rob_entry[i].is_cond_branch = id_dp_instr[i].is_branch;
                 dp_rob_entry[i].lsq_idx    = lsq_idx[i];
                 dp_rob_entry[i].is_store   = (id_dp_instr[i].opcode == op_b_store);
                 rob_create_entry[i]        = '1;

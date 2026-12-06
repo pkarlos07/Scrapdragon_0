@@ -8,7 +8,7 @@ import rv32im_types::*;
     output  logic   [31:0]              cm_br_target,
     output  logic                       cm_br_taken,
     output  logic   [31:0]              br_pc,
-    output  logic   [1:0]               cm_pht_old,
+    output  pht_entry_t                 cm_pht_old,
 
     output  logic   [COMMIT_BITS:0]     rob_commit,
     input   rob_entry                   cm_rob_entry            [COMMIT_WIDTH],
@@ -45,6 +45,8 @@ always_comb begin
     cm_br_target        = '0;
     cm_br_taken         = '0;
     br_valid            = '0;
+    br_pc               = '0;
+    cm_pht_old          = '0;
     lsq_commit          = '0;
     lsq_flush_tail      = '0;
     for (integer i=0; i<COMMIT_WIDTH; i++) begin // commit until we find a waiting instruction
@@ -58,16 +60,20 @@ always_comb begin
             raaft_cm_we[i]          = cm_rob_entry[i].rd_aaddr != 5'd0;
             prf_aaddr_validate[i]   = cm_rob_entry[i].rd_paddr;
             prf_dealloc[i]          = raaft_cm_we[i];
-            if (cm_rob_entry[i].is_branch && (cm_rob_entry[i].br_prediction != cm_rob_entry[i].br_taken)) begin
-                // if we miss a branch
-                flush           = '1;
+            if (cm_rob_entry[i].is_cond_branch) begin
+                // is a conditional branch
+                br_valid        = 1'b1;
+                br_pc           = cm_rob_entry[i].pc;
+                cm_br_taken     = cm_rob_entry[i].br_taken;
+                cm_pht_old      = cm_rob_entry[i].pht_old;
+            end
+            if (cm_rob_entry[i].is_branch &&
+                (cm_rob_entry[i].br_prediction != cm_rob_entry[i].br_taken)) begin
+                // any branch that is mispredicted
+                flush           = 1'b1;
                 cm_br_target    = cm_rob_entry[i].br_taken
                                 ? cm_rob_entry[i].br_target
                                 : cm_rob_entry[i].pc + 32'd4;
-                cm_br_taken     = cm_rob_entry[i].br_taken;
-                br_pc           = cm_rob_entry[i].pc;
-                cm_pht_old      = cm_rob_entry[i].pht_old;
-                br_valid        = '1;
                 lsq_flush_tail  = cm_rob_entry[i].lsq_idx;
                 break;
             end

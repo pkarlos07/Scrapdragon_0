@@ -21,7 +21,7 @@ import rv32im_types::*;
     input   logic                   br_prediction   [NUM_WAYS],
     input   logic   [31:0]          br_fetch_addr,
     output  logic   [31:0]          pc_cur          [NUM_WAYS],
-    input   logic   [1:0]           pred_pht        [NUM_WAYS]
+    input   pht_entry_t             pred_pht        [NUM_WAYS]
 ); 
 
     localparam logic [31:0] RESET_PC    = 32'haaaaa000;

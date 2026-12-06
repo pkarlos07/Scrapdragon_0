@@ -141,9 +141,9 @@ import rv32im_types::*;
     logic   flush, br_fetch, br_valid, cm_br_taken;
     logic               br_prediction   [NUM_WAYS];
     logic   [31:0]      pc_cur          [NUM_WAYS];
-    logic   [1:0]       pred_pht        [NUM_WAYS];
+    pht_entry_t         pred_pht        [NUM_WAYS];
     logic   [31:0]      br_fetch_addr, cm_br_target, br_pc;
-    logic   [1:0]       cm_pht_old;
+    pht_entry_t         cm_pht_old;
 
     // --- CPU Modules ---
 

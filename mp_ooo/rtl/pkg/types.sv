@@ -173,6 +173,11 @@ package rv32im_types;
     } inst_type;
 
     typedef struct packed {
+        logic   [8:0]   idx;
+        logic   [1:0]   counter;
+    } pht_entry_t;
+
+    typedef struct packed {
         logic   [(PRF_BITS-1):0]    aaddr;
         logic   [(PRF_BITS-1):0]    paddr;
     } raaft_entry; // fun name for rat + arf
@@ -209,10 +214,12 @@ package rv32im_types;
         logic   [4:0]               rd_aaddr;
         logic   [(PRF_BITS-1):0]    rd_paddr;
         logic                       is_branch;
+        logic                       is_cond_branch;
         logic                       br_prediction; // 1 for taken, 0 for not taken
         logic   [31:0]              br_target; // jump (pc) addr
         logic   [31:0]              pc;
-        logic   [1:0]               pht_old; // old pattern history table value (for branch prediction)
+        pht_entry_t                 pht_old; // old pattern history table value (for branch prediction)
+        logic   [8:0]               pht_idx;
         logic                       br_taken; // 1 for taken, 0 for not taken
         logic   [(LSQ_BITS-1):0]    lsq_idx;    
         logic                       is_store; // commit stores but not loads
@@ -237,7 +244,7 @@ package rv32im_types;
 
     typedef struct packed {
         logic               br_prediction;
-        logic   [1:0]       pht_old;
+        pht_entry_t         pht_old;
         logic   [31:0]      inst;
         logic   [31:0]      pc;
     } ififo_packet_t;
@@ -277,7 +284,7 @@ package rv32im_types;
         logic   [31:0]      rd_v;
         logic   [31:0]      br_target; // jump (pc) addr
         logic               br_taken; // 1 for taken, 0 for not taken
-        logic   [1:0]       pht_old;   // record of branch prediction history for current pc
+        pht_entry_t         pht_old;   // record of branch prediction history for current pc
 
         // From Mem
         logic   [31:0]      mem_addr;

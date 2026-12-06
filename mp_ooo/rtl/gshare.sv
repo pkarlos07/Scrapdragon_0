@@ -12,7 +12,7 @@ import rv32im_types::*;
     input   logic                       flush,
     input   logic                       br_valid,       // was there a valid branch this commit cycle?
     input   logic                       cm_br_taken,
-    input   logic       [1:0]           cm_pht_old,
+    input   pht_entry_t                 cm_pht_old,
     input   logic       [31:0]          cm_br_target,   // branch target address
     input   logic       [31:0]          br_pc,          // branch pc
 
@@ -21,7 +21,7 @@ import rv32im_types::*;
     output  logic                       br_fetch,       // send to fetch, assert if we miss or want to change pc_next
     output  logic       [31:0]          br_fetch_addr,  // address to jump to
     output  logic                       br_prediction   [NUM_WAYS],  // taken/not taken, is added to instr packet
-    output  logic       [1:0]           pred_pht        [NUM_WAYS]
+    output  pht_entry_t                 pred_pht        [NUM_WAYS]
 );
 
     logic   [(GHR_SIZE-1):0]    global_hist_reg;        // rolling record of recent branch outcomes
@@ -29,6 +29,7 @@ import rv32im_types::*;
     logic   [(PHT_BITS-1):0]    cm_pht_idx;             // index into pattern history table for training
     logic   [(PHT_BITS-1):0]    pred_pht_idx            [NUM_WAYS]; // index into pattern history table for prediction
     logic   [(PHT_BITS-1):0]    raw_idx                 [NUM_WAYS];
+    logic   [(PHT_BITS-1):0]    lookup_idx_q            [NUM_WAYS];
     logic                       swap_q;
     logic   [1:0]               way_dout                [NUM_WAYS];
     
@@ -38,11 +39,9 @@ import rv32im_types::*;
     logic   [(PHT_SIZE-1):0]    pht_valid;
     logic                       valid                   [NUM_WAYS];
     logic   [1:0]               pred_pht_dout           [NUM_WAYS];
+
+    assign cm_pht_idx = cm_pht_old.idx;
     
-    // not including pc[1:0] (always 0)
-    assign cm_pht_idx   = global_hist_reg ^ br_pc[PHT_BITS+1 : 2];
-
-
     // sram can have a max of two ports, but need two ports to read ways and a write port which is 3 total ports
     // instead, use two sram arrays and stripe by pc[2] (since second way is always pc + 4)
     // pc[2] is LSB of idx, so we index into sram by idx[PHT_BITS-1:1]
@@ -95,10 +94,15 @@ import rv32im_types::*;
             valid[0]   <= '0;
             valid[1]   <= '0;
             swap_q     <= '0;
+            lookup_idx_q[0] <= '0;
+            lookup_idx_q[1] <= '0;
+
         end else begin
             valid[0]   <= pht_valid[raw_idx[0]];
             valid[1]   <= pht_valid[raw_idx[1]];
             swap_q     <= raw_idx[0][0];
+            lookup_idx_q[0] <= raw_idx[0];
+            lookup_idx_q[1] <= raw_idx[1];
         end
     end
 
@@ -111,14 +115,15 @@ import rv32im_types::*;
             br_prediction[w]    = (valid[w])
                                 ? way_dout[w][1]            // weakly taken or greater (pred >= 2'b10)
                                 : 1'b0;                     // not taken by default
-            pred_pht[w]         = (valid[w])
+            pred_pht[w].counter = (valid[w])
                                 ? way_dout[w]
                                 : 2'b01;                    // init to weakly not taken
+            pred_pht[w].idx     = lookup_idx_q[w];
         end
 
         br_fetch            = '0;
         br_fetch_addr       = '0;
-        if (flush && br_valid) begin
+        if (flush) begin
             br_fetch        = 1'b1;
             br_fetch_addr   = cm_br_target;
         end
@@ -128,10 +133,10 @@ import rv32im_types::*;
     always_comb begin
         if (cm_br_taken) begin
             // branch taken
-            cm_pht_din  = (cm_pht_old == 2'b11) ? 2'b11 : cm_pht_old + 2'b01;
+            cm_pht_din  = (cm_pht_old.counter == 2'b11) ? 2'b11 : cm_pht_old.counter + 2'b01;
         end else begin
             // branch not taken
-            cm_pht_din  = (cm_pht_old == 2'b00) ? 2'b00 : cm_pht_old - 2'b01;
+            cm_pht_din  = (cm_pht_old.counter == 2'b00) ? 2'b00 : cm_pht_old.counter - 2'b01;
         end
     end
 
