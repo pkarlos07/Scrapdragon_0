@@ -38,7 +38,7 @@ top_tb:
   sim: 
     <<: *common_simulation
     tb_name: top_tb
-    clock_period: 2000
+    clock_period: 1825
     builder: cpu
     commit_log_frequency: 200
     rvfi_enabled: true

@@ -38,6 +38,9 @@ import rv32im_types::*;
     logic   [31:0]          rs1         [NUM_WAYS];
     logic   [31:0]          rs2         [NUM_WAYS];
 
+    logic                   has_one_space;
+    //logic                   has_two_or_more_spaces;
+
     logic   [(SIZE-1):0]    used_bitmap;
     logic   [(SIZE-1):0]    aaddr_bitmap; 
     // bitmap of addresses that are currently 'valid' i.e. rd_v has been committed (in case of flush, used_bitmap becomes aaddr_bitmap)
@@ -147,9 +150,11 @@ import rv32im_types::*;
 
     always_comb begin
         // count free spots to determine space
+        has_one_space = (~used_bitmap != '0) && ((~used_bitmap & (~used_bitmap - 1'b1)) == '0);
+
         if (&used_bitmap)
             prf_space   = full;
-        else if (32'($countones(~used_bitmap)) == 32'd1)
+        else if (has_one_space)
             prf_space   = one_left;
         else
             prf_space   = two_or_more;

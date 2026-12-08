@@ -70,8 +70,10 @@ import rv32im_types::*;
     logic               pending_request;
     logic               accept_request;
     logic               wb_done; // needed for writeback
+    logic               idle; // to disable sram arrays when not needed
     // need to accept a request if valid AND no write miss
     assign accept_request = !rst && !pending_request && (!(|rmask || |wmask) || (hit && !(|wmask)));
+    assign idle = !(|ufp_rmask || |ufp_wmask || |rmask || |wmask);
 
     logic   [3:0]      set_reg;
     assign set_reg = (accept_request) ? ufp_addr[8:5] : set;
@@ -139,8 +141,8 @@ import rv32im_types::*;
         dram_write  = '0;
         dram_wdata  = '0;
         
-        data_csb    = '0;
-        tag_csb     = '0;
+        data_csb    = {NUM_WAYS{idle}};
+        tag_csb     = {NUM_WAYS{idle}};
         dirty_csb   = '0;
         valid_csb   = '0;
 

@@ -74,7 +74,7 @@ import rv32im_types::*;
     // broadcast/forwarding:
     //      prf_rd_v[0] goes to forwarding_broadcast_data[0], etc
     always_comb begin
-        forwarding_broadcast_addr = prf_rd_s;
+        // forwarding_broadcast_addr = prf_rd_s;
         forwarding_broadcast_data = prf_rd_v;
     end
 
@@ -137,13 +137,16 @@ import rv32im_types::*;
     // update prf
     always_comb begin
         for (integer i = 0; i < BROADCAST_WIDTH; i++) begin
+            prf_rd_s[i]         = broadcast_instr[i].rd_paddr;
             if (rst || !broadcast_instr[i].valid || flush) begin
                 prf_rd_v[i]     = 'x;
-                prf_rd_s[i]     = '0;
+                //prf_rd_s[i]     = '0;
+                forwarding_broadcast_addr[i] = '0;
                 prf_wmask[i]    = '0;
             end else begin
                 prf_rd_v[i]     = broadcast_instr[i].rd_v;
-                prf_rd_s[i]     = broadcast_instr[i].rd_paddr;
+                //prf_rd_s[i]     = broadcast_instr[i].rd_paddr;
+                forwarding_broadcast_addr[i] = prf_rd_s[i];
                 prf_wmask[i]    = !rst  && broadcast_instr[i].valid
                                         && broadcast_instr[i].regf_we
                                         && (broadcast_instr[i].rd_addr != '0)
