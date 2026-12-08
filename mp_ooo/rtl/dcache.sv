@@ -73,7 +73,7 @@ import rv32im_types::*;
     logic               idle; // to disable sram arrays when not needed
     // need to accept a request if valid AND no write miss
     assign accept_request = !rst && !pending_request && (!(|rmask || |wmask) || (hit && !(|wmask)));
-    assign idle = !(|ufp_rmask || |ufp_wmask || |rmask || |wmask);
+    assign idle = !(|ufp_rmask || |ufp_wmask || |rmask || |wmask) || (pending_request && !dram_rvalid);;
 
     logic   [3:0]      set_reg;
     assign set_reg = (accept_request) ? ufp_addr[8:5] : set;

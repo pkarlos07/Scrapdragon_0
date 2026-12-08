@@ -32,7 +32,9 @@ import rv32im_types::*;
     logic           fetch;
     logic           stale_fetch;
 
-    logic           way_is_br       [NUM_WAYS];
+    logic           way_is_jal      [NUM_WAYS];
+    logic           predicted_taken [NUM_WAYS];
+    logic   [31:0]  fetch_off       [NUM_WAYS];
     logic           way_take_br     [NUM_WAYS];
     logic   [31:0]  way_br_target   [NUM_WAYS];
     instr_t         inst            [NUM_WAYS];
@@ -45,19 +47,32 @@ import rv32im_types::*;
 
         for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
             pc_cur[w]           = icache_addr + (w * 32'd4);
-            way_is_br[w]        = (inst[w].b_type.opcode == op_b_br);
+            way_is_jal[w]       = (inst[w].j_type.opcode == op_b_jal);
+            predicted_taken[w]  = way_is_jal[w] || ((inst[w].b_type.opcode == op_b_br) && br_prediction[w]);
 
-            way_br_target[w]    = (pc + w * 32'd4) + {
-                {20{inst[w].b_type.imm_b_top[31]}},
-                inst[w].b_type.imm_b_bot[7],
-                inst[w].b_type.imm_b_top[30:25],
-                inst[w].b_type.imm_b_bot[11:8],
-                1'b0
-            };
+            if (way_is_jal[w]) begin
+                fetch_off[w] = {
+                    {12{inst[w].j_type.imm[31]}},
+                    inst[w].j_type.imm[19:12],
+                    inst[w].j_type.imm[20],
+                    inst[w].j_type.imm[30:21],
+                    1'b0
+                };
+            end else begin
+                fetch_off[w] = {
+                    {20{inst[w].b_type.imm_b_top[31]}},
+                    inst[w].b_type.imm_b_bot[7],
+                    inst[w].b_type.imm_b_top[30:25],
+                    inst[w].b_type.imm_b_bot[11:8],
+                    1'b0
+                };
+            end
+
+            way_br_target[w] = (pc + w * 32'd4) + fetch_off[w];
         end
 
-        way_take_br[0]      = fetch && !flush && way_is_br[0] && br_prediction[0];
-        way_take_br[1]      = (ififo_push == 2'd2) && way_is_br[1] && br_prediction[1];
+        way_take_br[0]      = fetch && !flush && predicted_taken[0];
+        way_take_br[1]      = (ififo_push == 2'd2) && predicted_taken[1];
     end
 
     always_comb begin
@@ -75,7 +90,7 @@ import rv32im_types::*;
     // assign instruction packet information
     always_comb begin
         for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
-            ififo_data_i[w].br_prediction   = (way_is_br[w]) ? br_prediction[w] : 1'b0;
+            ififo_data_i[w].br_prediction   = predicted_taken[w];
             ififo_data_i[w].pht_old         = pred_pht[w];
             ififo_data_i[w].inst            = inst[w];
             ififo_data_i[w].pc              = pc + (w * 32'd4);
