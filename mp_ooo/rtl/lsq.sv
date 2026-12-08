@@ -1,7 +1,8 @@
 module lsq
 import rv32im_types::*;
 #(
-    parameter NUM_WAYS = 2
+    parameter NUM_WAYS = 2,
+    parameter STORE_DEPTH = 4
 )
 (
     input   logic                       clk,
@@ -53,9 +54,35 @@ import rv32im_types::*;
     logic   lsq_empty;
     assign lsq_empty    = (tail_ptr == head_ptr);
 
+    // post commit store buffer fifo signals
+    store_t store_in                            [NUM_WAYS];
+    store_t store_out                           [NUM_WAYS];
+    space_t store_space, store_occupancy;
+    logic   store_empty, enqueue_store, load_done;
+
+    assign store_in[0] = {lsq_inst.addr, lsq_inst.wdata, lsq_inst.wmask};
+    assign store_in[1] = '0;
+    assign store_empty = store_occupancy == empty;
+    assign enqueue_store = !lsq_empty && lsq_inst.committed && (|lsq_inst.wmask) && (store_space != full);
+    assign load_done = store_empty && !lsq_empty && dcache_resp && (|lsq_inst.rmask);
+
     // CHANGE ME FOR N-WAY
     assign lsq_idx[0] = tail_ptr;
     assign lsq_idx[1] = create_lsq_entry[0] ? next_tail_ptr[1] : tail_ptr;
+
+    fifo #(
+        .WIDTH($bits(store_t)),
+        .DEPTH(STORE_DEPTH + 1),
+        .NUM_WAYS(2)
+    ) store_buffer (
+        .clk, .rst,
+        .data_i(store_in),
+        .data_o(store_out),
+        .push({1'b0, enqueue_store}),
+        .pop_amount({1'b0, !store_empty && dcache_resp}),
+        .full_space(store_space),
+        .empty_space(store_occupancy)
+    );
 
     always_comb begin
         next_head_ptr[0] = head_ptr;
@@ -83,20 +110,26 @@ import rv32im_types::*;
         wb_lsq_valid        = '0;
 
         // execute request if ready
-        if (!lsq_empty && !dcache_resp) begin
-            dcache_addr     = lsq_inst.addr;
-            if (lsq_inst.committed && |(lsq_inst.wmask)) begin
-                // store request, exeute on committed
+        if (!dcache_resp) begin
+            if (!store_empty) begin
+                // execute from store buffer
+                dcache_addr     = store_out[0].addr;
+                dcache_wdata    = store_out[0].wdata;
+                dcache_wmask    = store_out[0].wmask;
+            end else if (enqueue_store) begin
+                // issue the first committed store while it enters the empty fifo
+                dcache_addr     = lsq_inst.addr;
                 dcache_wdata    = lsq_inst.wdata;
                 dcache_wmask    = lsq_inst.wmask;
-            end else if (lsq_inst.ready && |(lsq_inst.rmask) && lsq_inst.rob_addr == rob_head_ptr) begin
+            end else if (!lsq_empty && lsq_inst.ready && |(lsq_inst.rmask) && lsq_inst.rob_addr == rob_head_ptr) begin
                 // load request, execute following s_mem (ready)
+                dcache_addr     = lsq_inst.addr;
                 dcache_rmask    = lsq_inst.rmask;
             end
         end
 
         // begin writeback for reads
-        if (!lsq_empty && dcache_resp && |(lsq_inst.rmask)) begin
+        if (load_done) begin
             lsq_wb_entry        = data[head_ptr];
             lsq_wb_entry.rdata  = dcache_rdata;
             wb_lsq_valid        = '1;
@@ -171,7 +204,7 @@ import rv32im_types::*;
                 data[mem_lsq_idx]   <= mem_lsq_entry;
             end
 
-            if (!lsq_empty && dcache_resp) begin
+            if (enqueue_store || load_done) begin
                 head_ptr            <= next_head_ptr[1];
             end
 
@@ -179,8 +212,6 @@ import rv32im_types::*;
                 tail_ptr            <= lsq_flush_tail;
             end
         end
-
-        
     end
 
 endmodule : lsq

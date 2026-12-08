@@ -13,7 +13,7 @@ import rv32im_types::*;
 
     parameter a_width = 32;
     parameter b_width = 32;
-    parameter cycles = 4;
+    parameter cycles = 6;
 
     stage_reg_t stage_buffer;
 

@@ -243,6 +243,12 @@ package rv32im_types;
     } lsq_entry;
 
     typedef struct packed {
+        logic [31:0]    addr;
+        logic [31:0]    wdata;
+        logic [3:0]     wmask;
+    } store_t;
+
+    typedef struct packed {
         logic               br_prediction;
         pht_entry_t         pht_old;
         logic   [31:0]      inst;

@@ -42,6 +42,10 @@ import rv32im_types::*;
     logic   [22:0]      tag_out     [NUM_WAYS];
     logic               valid_out   [NUM_WAYS];
 
+    logic   [(RSIZE-1):0]   way_slice   [NUM_WAYS];
+    logic   [(RSIZE-1):0]   hit_rdata;
+    logic   [(NUM_WAYS-1):0]    way_hit;
+
     // per-way inputs
     logic   [255:0]     data_din;
     logic   [22:0]      tag_din;
@@ -114,6 +118,30 @@ import rv32im_types::*;
         .plru_evict_way (victim_way)
     );
 
+    // pre-slice each way in parallel with tag comparison
+    always_comb begin
+        for (integer unsigned i = 0; i < NUM_WAYS; i++) begin
+            way_slice[i] = (ufp_crosses_boundary)
+                         ? {32'd0, data_out[i][addr[4:2]*32 +: 32]}
+                         : data_out[i][addr[4:2]*32 +: RSIZE];
+        end
+    end
+
+    // one-hot hit detection and direct AND-OR data mux
+    always_comb begin
+        way_hit     = '0;
+        hit_way     = '0;
+        hit_rdata   = '0;
+        for (integer unsigned i = 0; i < NUM_WAYS; i++) begin
+            way_hit[i] = valid_out[i] && (tag_out[i] == tag);
+            if (way_hit[i]) begin
+                hit_way    = WAY_BITS'(i);
+                hit_rdata |= way_slice[i];
+            end
+        end
+        hit = |way_hit;
+    end
+
     always_comb begin
         // defaults
         ufp_rdata   = '0;
@@ -136,14 +164,13 @@ import rv32im_types::*;
         update_plru = '0;
         plru_input_way = hit_way;
 
+        ufp_rdata   = hit_rdata;
+
         if (!rst && !pending_request && |rmask) begin
             if (hit) begin // Stage 1: Hit or Request
                 // hit so combinationally assign output
                 ufp_resp        = '1;
                 update_plru     = '1;
-                ufp_rdata       = (ufp_crosses_boundary) // if we cross the boundary, make sure the MSB is the addr that we actually request
-                                ? {32'd0, data_out[hit_way][addr[4:2]*32 +: 32]}
-                                : data_out[hit_way][addr[4:2]*32 +: RSIZE];
             end else begin // Stage 2: Receive data from dram, set into cache
                 // clean miss, send memory request
                 dram_addr       = {addr[31:5], 5'b0};
@@ -173,19 +200,19 @@ import rv32im_types::*;
     end
 
 
-    // hit detection and eviction decision
-    // check all four sets, store hit set
-    // also determine if any empty spots to evict
-    always_comb begin
-        hit         = '0;
-        hit_way     = '0;
-        for (integer unsigned i = 0; i < NUM_WAYS; i++) begin
-            if (valid_out[i] && (tag_out[i] == tag)) begin
-                hit_way = WAY_BITS'(i);
-                hit     = '1;
-            end
-        end
-    end
+    // // hit detection and eviction decision
+    // // check all four sets, store hit set
+    // // also determine if any empty spots to evict
+    // always_comb begin
+    //     hit         = '0;
+    //     hit_way     = '0;
+    //     for (integer unsigned i = 0; i < NUM_WAYS; i++) begin
+    //         if (valid_out[i] && (tag_out[i] == tag)) begin
+    //             hit_way = WAY_BITS'(i);
+    //             hit     = '1;
+    //         end
+    //     end
+    // end
 
 
     always_ff @(posedge clk) begin
