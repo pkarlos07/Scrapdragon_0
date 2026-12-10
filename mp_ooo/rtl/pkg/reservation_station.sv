@@ -83,16 +83,24 @@ import rv32im_types::*;
 
     // COMBINATIONALLY OUTPUT THE FIRST VALID INSTRUCTION
     //      then we can swap its entry in the queue with the front when we pop
+    logic [(DEPTH_LOG2-1):0] next_re_ptr [DEPTH+1];
+    always_comb begin
+        next_re_ptr[0] = next_re;
+        for (integer unsigned i = 1; i < unsigned'(DEPTH+1); i++) begin
+            next_re_ptr[i] = (next_re_ptr[i - 1] == DEPTH_LOG2'(DEPTH - 1'd1))
+                     ? '0 : next_re_ptr[i - 1] + 1'd1;
+        end
+    end
     always_comb begin
         data_o = '0;
         first_valid_instr = next_re;
         for (integer unsigned j = 0; j < DEPTH; j++) begin
             // assumes power of 2 depth for proper overflow
-            if (queue[DEPTH_LOG2'(next_re + j)].valid && 
-                    queue[DEPTH_LOG2'(next_re + j)].rs1_valid && 
-                    queue[DEPTH_LOG2'(next_re + j)].rs2_valid) begin
-                data_o              = queue[DEPTH_LOG2'(next_re + j)];
-                first_valid_instr   = DEPTH_LOG2'(next_re + j);
+            if (queue[next_re_ptr[j]].valid && 
+                    queue[next_re_ptr[j]].rs1_valid && 
+                    queue[next_re_ptr[j]].rs2_valid) begin
+                data_o              = queue[next_re_ptr[j]];
+                first_valid_instr   = next_re_ptr[j];
                 break;
             end
         end

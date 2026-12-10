@@ -386,7 +386,7 @@ import rv32im_types::*;
         //     for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
         //         if (32'(rob_commit) > i) begin
         //             $display(
-        //                 "COMMIT %1d: rvfi_valid=%b commit=%1d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h",
+        //                 "COMMIT %1d: rvfi_valid=%b commit=%1d order=%d order_base=%d addr=%h head_ptr=%h tail_ptr=%h is_mem=%b is_br=%b",
         //                 i,
         //                 rvfi_valid[i],
         //                 32'(rob_commit),
@@ -394,12 +394,65 @@ import rv32im_types::*;
         //                 32'(order_base),
         //                 cm_rob_entry[i].rvfi_data.pc_rdata,
         //                 rob.head_ptr,
-        //                 rob.tail_ptr
-        //                 //cm_rob_entry[i].rvfi_data.inst
+        //                 rob.tail_ptr,
+        //                 (cm_rob_entry[i].rvfi_data.inst[6:0] == op_b_load || cm_rob_entry[i].rvfi_data.inst[6:0] == op_b_store),
+        //                 cm_rob_entry[i].rvfi_data.inst[6:0] == op_b_br
         //             );
         //         end
         //     end
         //     $display("");
+        // end
+        // if (!rst && flush) begin
+        //     $display(
+        //         "FLUSH!!!"
+        //     );
+        // end else if (!rst && order_base > 64'd5800) begin
+        //     if (dispatch_stall == full) begin
+        //         if (prf_space == full) begin
+        //             $display(
+        //                 "full stalled with reason: PRF"
+        //             );
+        //         end else if (rob_space == full) begin
+        //             $display(
+        //                 "full stalled with reason: ROB"
+        //             );
+        //         end else if ((lsq_space == full) && (s_dispatch.i_type[0] == MEM)) begin
+        //             $display(
+        //                 "full stalled with reason: LSQ"
+        //             );
+        //         end else begin
+        //             $display(
+        //                 "full stalled with reason: Rstation %d full",
+        //                 s_dispatch.i_type[0]
+        //             );
+        //         end
+        //     end
+        //     if (dispatch_stall == one_left) begin
+        //         if (prf_space == one_left) begin
+        //             $display(
+        //                 "half stalled with reason: PRF"
+        //             );
+        //         end else if (rob_space == one_left) begin
+        //             $display(
+        //                 "half stalled with reason: ROB"
+        //             );
+        //         end else if ((lsq_space == full) && (s_dispatch.i_type[1] == MEM)) begin
+        //             $display(
+        //                 "half stalled with reason: LSQ"
+        //             );
+        //         end else if (s_dispatch.i_type[0] == s_dispatch.i_type[1]) begin
+        //             $display(
+        //                 "half stalled with reason: Rstations match %d %d",
+        //                 s_dispatch.i_type[0],
+        //                 s_dispatch.i_type[1]
+        //             );
+        //         end else begin
+        //             $display(
+        //                 "half stalled with reason: Rstation %d full",
+        //                 s_dispatch.i_type[1]
+        //             );
+        //         end
+        //     end
         // end
         
         // // if we stall, call fatal so we don't hang (COMMENT OUT WHEN SYN)

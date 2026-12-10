@@ -56,18 +56,25 @@ import rv32im_types::*;
         next_tail_ptr[0] = tail_ptr;
         for (integer unsigned i = 1; i < unsigned'(COMMIT_WIDTH+1); i++) begin
             next_head_ptr[i] = (next_head_ptr[i - 1] == ROB_BITS'(ROB_SIZE - 1'd1))
-                     ? '0 : head_ptr + ROB_BITS'(i);
+                     ? '0 : next_head_ptr[i - 1]  + 1'd1;
             next_tail_ptr[i] = (next_tail_ptr[i - 1] == ROB_BITS'(ROB_SIZE - 1'd1))
-                     ? '0 : tail_ptr + ROB_BITS'(i);
+                     ? '0 : next_tail_ptr[i - 1] + 1'd1;
         end
     end
 
+    logic [ROB_BITS:0] rob_count;   // one extra bit so ROB_SIZE-1 fits comfortably
+    always_comb begin
+        if (tail_ptr >= head_ptr)
+            rob_count = (ROB_BITS+1)'(tail_ptr - head_ptr);
+        else
+            rob_count = (ROB_BITS+1)'(ROB_SIZE) - (ROB_BITS+1)'(head_ptr) + (ROB_BITS+1)'(tail_ptr);
+    end
     always_comb begin
         for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
             rob_idx[w]      = next_tail_ptr[w];
         end
         for (integer unsigned i = 0; i < COMMIT_WIDTH; i++) begin
-            cm_rob_entry[i] = (rst || (tail_ptr-head_ptr <= ROB_BITS'(i))) ? '0 : data[next_head_ptr[i]];
+            cm_rob_entry[i] = (rst || (rob_count <= (ROB_BITS+1)'(i))) ? '0 : data[next_head_ptr[i]];
         end
     end
 
