@@ -54,7 +54,7 @@ import rv32im_types::*;
 
     reservation_station #(
         .BROADCAST_WIDTH(BROADCAST_WIDTH),
-        .DEPTH(12)
+        .DEPTH(8)
     ) rstation_0 ( // int
         .clk        (clk),
         .rst        (rst || flush),
@@ -102,7 +102,7 @@ import rv32im_types::*;
     );
     reservation_station #(
         .BROADCAST_WIDTH(BROADCAST_WIDTH),
-        .DEPTH(6)
+        .DEPTH(4)
     ) rstation_3 ( // mem
         .clk        (clk),
         .rst        (rst || flush),
