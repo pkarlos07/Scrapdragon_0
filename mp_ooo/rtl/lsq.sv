@@ -48,10 +48,7 @@ import rv32im_types::*;
     logic   [(LSQ_BITS-1):0]    tail_ptr;                           // Points to next avaliable
     logic   [(LSQ_BITS-1):0]    next_head_ptr   [NUM_WAYS + 1];                      
     logic   [(LSQ_BITS-1):0]    next_tail_ptr   [NUM_WAYS + 1];
-    logic   [(LSQ_BITS-1):0]    last_commit_idx;
-
-    lsq_entry                   lsq_wb_entry_d;
-    logic                       wb_lsq_valid_d;
+    logic                       req_active, req_is_load, req_is_miss;
 
     lsq_entry                   lsq_inst;                           // lsq instruction to execute
     assign lsq_inst = data[head_ptr];
@@ -64,7 +61,7 @@ import rv32im_types::*;
     logic   [SB_BITS-1:0]   sb_head, sb_tail;
     logic   [SB_BITS-1:0]   next_sb_head, next_sb_tail;
     logic   [SB_CNT_W-1:0]  sb_count;
-    logic                   store_empty, store_full;
+    logic                   store_full;
     logic                   enqueue_store, dequeue_store;
     logic   [SB_BITS-1:0]   sb_idx;
 
@@ -74,15 +71,16 @@ import rv32im_types::*;
     logic                       load_ready;
     logic                       load_fwd_hit;
     logic                       load_done;
+    logic                       can_issue;
 
-    assign store_empty      = (sb_count == '0);
     assign store_full       = (sb_count == SB_CNT_W'(unsigned'(SB_DEPTH)));
     assign enqueue_store    = !lsq_empty && lsq_inst.committed && (|lsq_inst.wmask) && !store_full;
-    assign dequeue_store    = !store_empty && dcache_resp;
+    assign dequeue_store    = req_active && !req_is_load && dcache_resp;
 
     assign load_ready       = !lsq_empty && lsq_inst.ready && (|lsq_inst.rmask) && (lsq_inst.rob_addr == rob_head_ptr);
     assign load_fwd_hit     = load_ready && ((lsq_inst.rmask & fwd_mask) == lsq_inst.rmask);
-    assign load_done        = store_empty && !lsq_empty && dcache_resp && (|lsq_inst.rmask);
+    assign load_done        = req_active && req_is_load && dcache_resp;
+    assign can_issue        = !req_active || (dcache_resp && !req_is_miss);
 
     assign next_sb_head     = (sb_head == SB_BITS'(SB_DEPTH - 32'd1)) ? '0 : sb_head + 1'b1;
     assign next_sb_tail     = (sb_tail == SB_BITS'(SB_DEPTH - 32'd1)) ? '0 : sb_tail + 1'b1;
@@ -133,31 +131,25 @@ import rv32im_types::*;
         dcache_wdata        = '0;
         dcache_rmask        = '0;
         dcache_wmask        = '0;
-        lsq_wb_entry_d      = lsq_inst;
-        wb_lsq_valid_d      = load_fwd_hit || load_done;
 
         // execute request if ready
-        if (!dcache_resp) begin
-            if (!store_empty) begin
+        if (can_issue) begin
+            if (load_ready && !(req_active && req_is_load) && !(lsq_inst.rmask & fwd_mask)) begin
+                // load request to dcache for independent loads
+                dcache_addr     = lsq_inst.addr;
+                dcache_rmask    = lsq_inst.rmask;
+            end else if (sb_count > SB_CNT_W'(dequeue_store)) begin
                 // execute from store buffer
-                dcache_addr     = sb_data[sb_head].addr;
-                dcache_wdata    = sb_data[sb_head].wdata;
-                dcache_wmask    = sb_data[sb_head].wmask;
+                dcache_addr     = sb_data[dequeue_store ? next_sb_head : sb_head].addr;
+                dcache_wdata    = sb_data[dequeue_store ? next_sb_head : sb_head].wdata;
+                dcache_wmask    = sb_data[dequeue_store ? next_sb_head : sb_head].wmask;
             end else if (enqueue_store) begin
                 // issue the first committed store while it enters the empty buffer
                 dcache_addr     = lsq_inst.addr;
                 dcache_wdata    = lsq_inst.wdata;
                 dcache_wmask    = lsq_inst.wmask;
-            end else if (load_ready) begin
-                // load request to dcache when store buffer is empty
-                dcache_addr     = lsq_inst.addr;
-                dcache_rmask    = lsq_inst.rmask;
             end
         end
-
-        // begin writeback for reads
-        // also consider load forwarding
-        lsq_wb_entry_d.rdata = (load_fwd_hit) ? fwd_data : dcache_rdata;
     end
 
 
@@ -203,7 +195,6 @@ import rv32im_types::*;
             end
             head_ptr        <= '0;
             tail_ptr        <= '0;
-            last_commit_idx <= '0;
         end else begin
             // create lsq entry
             // hardcoded to 2 ways currently, unless next_tail_ptr expanded
@@ -218,7 +209,6 @@ import rv32im_types::*;
             for (integer unsigned i=0; i<COMMIT_WIDTH; i++) begin
                 if ((i < 32'(lsq_commit))) begin
                     data[lsq_commit_idx[i]].committed   <= 1'b1;
-                    last_commit_idx                     <= lsq_commit_idx[i];
                 end
             end
 
@@ -273,12 +263,30 @@ import rv32im_types::*;
         if (rst || flush) begin
             wb_lsq_valid    <= 1'b0;
         end else begin
-            wb_lsq_valid    <= wb_lsq_valid_d;
+            wb_lsq_valid    <= load_fwd_hit || load_done;
         end
+
         if (rst)
             lsq_wb_entry    <= '0;
-        else
-            lsq_wb_entry    <= lsq_wb_entry_d;
-     end
+        else begin
+            lsq_wb_entry        <= lsq_inst;
+            lsq_wb_entry.rdata  <= load_fwd_hit ? fwd_data : dcache_rdata;
+        end
+        
+        if (rst) begin
+            req_active      <= 1'b0;
+            req_is_load     <= 1'b0;
+            req_is_miss     <= 1'b0;
+        end else if (can_issue && (|dcache_rmask || |dcache_wmask)) begin
+            req_active      <= 1'b1;
+            req_is_load     <= |dcache_rmask;
+            req_is_miss     <= 1'b0;
+        end else if (dcache_resp) begin
+            req_active      <= 1'b0;
+            req_is_miss     <= 1'b0;
+        end else if (req_active) begin
+            req_is_miss     <= 1'b1;
+        end
+    end
 
 endmodule : lsq
