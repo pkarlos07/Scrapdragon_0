@@ -1,8 +1,7 @@
 module lsq
 import rv32im_types::*;
 #(
-    parameter NUM_WAYS = 2,
-    parameter STORE_DEPTH = 4
+    parameter NUM_WAYS = 2
 )
 (
     input   logic                       clk,
@@ -40,13 +39,19 @@ import rv32im_types::*;
     input   logic                       dcache_resp
 );
 
+    localparam  SB_DEPTH = 4;
+    localparam  SB_BITS = $clog2(SB_DEPTH);
+    localparam  SB_CNT_W = $clog2(SB_DEPTH + 1);
+
     lsq_entry                   data            [LSQ_SIZE];     
     logic   [(LSQ_BITS-1):0]    head_ptr;                           // Points to next entry to commit
     logic   [(LSQ_BITS-1):0]    tail_ptr;                           // Points to next avaliable
     logic   [(LSQ_BITS-1):0]    next_head_ptr   [NUM_WAYS + 1];                      
     logic   [(LSQ_BITS-1):0]    next_tail_ptr   [NUM_WAYS + 1];
-
     logic   [(LSQ_BITS-1):0]    last_commit_idx;
+
+    lsq_entry                   lsq_wb_entry_d;
+    logic                       wb_lsq_valid_d;
 
     lsq_entry                   lsq_inst;                           // lsq instruction to execute
     assign lsq_inst = data[head_ptr];
@@ -54,35 +59,57 @@ import rv32im_types::*;
     logic   lsq_empty;
     assign lsq_empty    = (tail_ptr == head_ptr);
 
-    // post commit store buffer fifo signals
-    store_t store_in                            [NUM_WAYS];
-    store_t store_out                           [NUM_WAYS];
-    space_t store_space, store_occupancy;
-    logic   store_empty, enqueue_store, load_done;
+    // post commit store buffer signals
+    store_t                 sb_data             [SB_DEPTH];
+    logic   [SB_BITS-1:0]   sb_head, sb_tail;
+    logic   [SB_BITS-1:0]   next_sb_head, next_sb_tail;
+    logic   [SB_CNT_W-1:0]  sb_count;
+    logic                   store_empty, store_full;
+    logic                   enqueue_store, dequeue_store;
+    logic   [SB_BITS-1:0]   sb_idx;
 
-    assign store_in[0] = {lsq_inst.addr, lsq_inst.wdata, lsq_inst.wmask};
-    assign store_in[1] = '0;
-    assign store_empty = store_occupancy == empty;
-    assign enqueue_store = !lsq_empty && lsq_inst.committed && (|lsq_inst.wmask) && (store_space != full);
-    assign load_done = store_empty && !lsq_empty && dcache_resp && (|lsq_inst.rmask);
+    // load forwarding signals
+    logic   [31:0]              fwd_data;
+    logic   [3:0]               fwd_mask;
+    logic                       load_ready;
+    logic                       load_fwd_hit;
+    logic                       load_done;
+
+    assign store_empty      = (sb_count == '0);
+    assign store_full       = (sb_count == SB_CNT_W'(unsigned'(SB_DEPTH)));
+    assign enqueue_store    = !lsq_empty && lsq_inst.committed && (|lsq_inst.wmask) && !store_full;
+    assign dequeue_store    = !store_empty && dcache_resp;
+
+    assign load_ready       = !lsq_empty && lsq_inst.ready && (|lsq_inst.rmask) && (lsq_inst.rob_addr == rob_head_ptr);
+    assign load_fwd_hit     = load_ready && ((lsq_inst.rmask & fwd_mask) == lsq_inst.rmask);
+    assign load_done        = store_empty && !lsq_empty && dcache_resp && (|lsq_inst.rmask);
+
+    assign next_sb_head     = (sb_head == SB_BITS'(SB_DEPTH - 32'd1)) ? '0 : sb_head + 1'b1;
+    assign next_sb_tail     = (sb_tail == SB_BITS'(SB_DEPTH - 32'd1)) ? '0 : sb_tail + 1'b1;
 
     // CHANGE ME FOR N-WAY
     assign lsq_idx[0] = tail_ptr;
     assign lsq_idx[1] = create_lsq_entry[0] ? next_tail_ptr[1] : tail_ptr;
 
-    fifo #(
-        .WIDTH($bits(store_t)),
-        .DEPTH(STORE_DEPTH + 1),
-        .NUM_WAYS(2)
-    ) store_buffer (
-        .clk, .rst,
-        .data_i(store_in),
-        .data_o(store_out),
-        .push({1'b0, enqueue_store}),
-        .pop_amount({1'b0, !store_empty && dcache_resp}),
-        .full_space(store_space),
-        .empty_space(store_occupancy)
-    );
+    // store-to-load forwarding lookup
+    always_comb begin
+        fwd_data    = '0;
+        fwd_mask    = '0;
+        sb_idx      = sb_head;
+        for (integer unsigned i = 0; i < SB_DEPTH; i++) begin
+            if (SB_CNT_W'(i) < sb_count) begin
+                if (sb_data[sb_idx].addr[31:2] == lsq_inst.addr[31:2]) begin
+                    for (integer unsigned b = 0; b < 4; b++) begin
+                        if (sb_data[sb_idx].wmask[b]) begin
+                            fwd_data[b*8 +: 8] = sb_data[sb_idx].wdata[b*8 +: 8];
+                            fwd_mask[b]        = 1'b1;
+                        end
+                    end
+                end
+            end
+            sb_idx = (sb_idx == SB_BITS'(SB_DEPTH - 32'd1)) ? '0 : sb_idx + 1'b1;
+        end
+    end
 
     always_comb begin
         next_head_ptr[0] = head_ptr;
@@ -106,36 +133,31 @@ import rv32im_types::*;
         dcache_wdata        = '0;
         dcache_rmask        = '0;
         dcache_wmask        = '0;
-        lsq_wb_entry        = '0;
-        wb_lsq_valid        = '0;
+        lsq_wb_entry_d      = lsq_inst;
+        wb_lsq_valid_d      = load_fwd_hit || load_done;
 
         // execute request if ready
         if (!dcache_resp) begin
             if (!store_empty) begin
                 // execute from store buffer
-                dcache_addr     = store_out[0].addr;
-                dcache_wdata    = store_out[0].wdata;
-                dcache_wmask    = store_out[0].wmask;
+                dcache_addr     = sb_data[sb_head].addr;
+                dcache_wdata    = sb_data[sb_head].wdata;
+                dcache_wmask    = sb_data[sb_head].wmask;
             end else if (enqueue_store) begin
-                // issue the first committed store while it enters the empty fifo
+                // issue the first committed store while it enters the empty buffer
                 dcache_addr     = lsq_inst.addr;
                 dcache_wdata    = lsq_inst.wdata;
                 dcache_wmask    = lsq_inst.wmask;
-            end else if (!lsq_empty && lsq_inst.ready && |(lsq_inst.rmask) && lsq_inst.rob_addr == rob_head_ptr) begin
-                // load request, execute following s_mem (ready)
+            end else if (load_ready) begin
+                // load request to dcache when store buffer is empty
                 dcache_addr     = lsq_inst.addr;
                 dcache_rmask    = lsq_inst.rmask;
             end
         end
 
         // begin writeback for reads
-        if (load_done) begin
-            lsq_wb_entry        = data[head_ptr];
-            lsq_wb_entry.rdata  = dcache_rdata;
-            wb_lsq_valid        = '1;
-        end else begin
-            wb_lsq_valid        = '0;
-        end
+        // also consider load forwarding
+        lsq_wb_entry_d.rdata = (load_fwd_hit) ? fwd_data : dcache_rdata;
     end
 
 
@@ -175,6 +197,7 @@ import rv32im_types::*;
         // $display("");
         
         if (rst) begin
+            // lsq
             for (integer unsigned i = 0; i < LSQ_SIZE; i++) begin
                 data[i]     <= '0;
             end
@@ -194,7 +217,7 @@ import rv32im_types::*;
             // commit lsq_commit instructions
             for (integer unsigned i=0; i<COMMIT_WIDTH; i++) begin
                 if ((i < 32'(lsq_commit))) begin
-                    data[lsq_commit_idx[i]].committed   <= '1;
+                    data[lsq_commit_idx[i]].committed   <= 1'b1;
                     last_commit_idx                     <= lsq_commit_idx[i];
                 end
             end
@@ -204,7 +227,8 @@ import rv32im_types::*;
                 data[mem_lsq_idx]   <= mem_lsq_entry;
             end
 
-            if (enqueue_store || load_done) begin
+            // advance lsq head on store enqueue, dcache load completion, or forwarded load
+            if (enqueue_store || load_done || load_fwd_hit) begin
                 head_ptr            <= next_head_ptr[1];
             end
 
@@ -213,5 +237,48 @@ import rv32im_types::*;
             end
         end
     end
+
+    // store buffer handling
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            for (integer unsigned i = 0; i < SB_DEPTH; i++) begin
+                sb_data[i] <= '0;
+            end
+            sb_head         <= '0;
+            sb_tail         <= '0;
+            sb_count        <= '0;
+        end else begin
+            // store buffer push / pop
+            if (enqueue_store) begin
+                sb_data[sb_tail].addr   <= lsq_inst.addr;
+                sb_data[sb_tail].wdata  <= lsq_inst.wdata;
+                sb_data[sb_tail].wmask  <= lsq_inst.wmask;
+                sb_tail <= next_sb_tail;
+            end
+
+            if (dequeue_store) begin
+                sb_head <= next_sb_head;
+            end
+
+            unique case ({enqueue_store, dequeue_store})
+                2'b10:   sb_count <= sb_count + 1'b1;
+                2'b01:   sb_count <= sb_count - 1'b1;
+                default: sb_count <= sb_count;
+            endcase
+        end
+    end
+
+    // load writeback pipeline register update
+    always_ff @(posedge clk) begin
+        if (rst || flush) begin
+            wb_lsq_valid    <= 1'b0;
+        end else begin
+            wb_lsq_valid    <= wb_lsq_valid_d;
+        end
+        if (rst)
+            lsq_wb_entry    <= '0;
+        else
+            lsq_wb_entry    <= lsq_wb_entry_d;
+     end
 
 endmodule : lsq
