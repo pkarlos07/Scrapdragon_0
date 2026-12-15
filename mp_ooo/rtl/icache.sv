@@ -121,9 +121,8 @@ import rv32im_types::*;
     // pre-slice each way in parallel with tag comparison
     always_comb begin
         for (integer unsigned i = 0; i < NUM_WAYS; i++) begin
-            way_slice[i] = (ufp_crosses_boundary)
-                         ? {32'd0, data_out[i][addr[4:2]*32 +: 32]}
-                         : data_out[i][addr[4:2]*32 +: RSIZE];
+            way_slice[i][31:0]  = data_out[i][addr[4:2]*32 +: 32];
+            way_slice[i][63:32] = ufp_crosses_boundary ? 32'd0 : data_out[i][addr[4:2]*32 + 32 +: 32];
         end
     end
 

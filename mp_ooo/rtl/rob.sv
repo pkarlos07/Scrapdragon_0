@@ -67,7 +67,7 @@ import rv32im_types::*;
         if (tail_ptr >= head_ptr)
             rob_count = (ROB_BITS+1)'(tail_ptr - head_ptr);
         else
-            rob_count = (ROB_BITS+1)'(ROB_SIZE) - (ROB_BITS+1)'(head_ptr) + (ROB_BITS+1)'(tail_ptr);
+            rob_count = (ROB_BITS+1)'(unsigned'(ROB_SIZE)) - (ROB_BITS+1)'(head_ptr) + (ROB_BITS+1)'(tail_ptr);
     end
     always_comb begin
         for (integer unsigned w = 0; w < NUM_WAYS; w++) begin
